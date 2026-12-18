@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **Animated GIF logo in the bar**: an animated GIF logo now moves in the bar too, not only in the Settings preview. It pauses when the bar is hidden or an app is full screen, and a GIF that is too big or too long stays still as before.
+
+### Español
+
+- **Logo en GIF animado en la barra**: un logo en GIF animado ahora se mueve también en la barra, no solo en la vista previa de Ajustes. Se pausa cuando la barra está oculta o hay una app a pantalla completa, y un GIF demasiado grande o demasiado largo sigue quieto, como antes.
+
 ## [0.2.7]
 
 ### English
