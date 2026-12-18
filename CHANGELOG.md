@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **A bar size of its own**: the Bar size setting lets you set the bar from 70 to 150 %, like the dashboard's Size. It changes only the bar, applies live and moves the reserved screen space with it; the rest keeps the global scale.
+
+### Español
+
+- **Un tamaño propio para la barra**: el ajuste «Tamaño de la barra» permite elegirlo del 70 al 150 %, igual que «Tamaño» del panel. Solo cambia la barra, se aplica al instante y mueve con ella el espacio reservado en la pantalla; lo demás sigue con la escala general.
+
 ## [0.2.7]
 
 ### English
