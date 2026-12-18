@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **Rounding reaches more corners**: Scale → Rounding now also rounds the desktop edit panel, the control centre, the right-click menu, the category fences and the widget selection glow. At 100 % nothing changes, and the frame's corners keep their own Corner rounding setting under Frame.
+
+### Español
+
+- **El redondeo llega a más esquinas**: Escala → Redondeo ahora también redondea el panel de edición del escritorio, el centro de control, el menú del clic derecho, las vallas de categorías y el brillo al seleccionar un widget. Al 100 % no cambia nada, y las esquinas del marco mantienen su propio ajuste, «Redondeo de esquinas», en «Marco».
+
 ## [0.2.7]
 
 ### English
