@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **Dashboard sections that really hide**: the switches in Dashboard sections now show and hide the Dashboard, Media, Performance and Weather cards, and the dashboard resizes to fit; at least one always stays. The Workspaces and Terminal switches are gone, since those parts no longer exist.
+
+### Español
+
+- **Las secciones del panel se ocultan de verdad**: los interruptores de «Secciones del panel» muestran y ocultan las tarjetas de Panel, Multimedia, Rendimiento y Tiempo, y el panel se ajusta al tamaño; siempre queda al menos una. Se han quitado los interruptores de «Espacios» y «Terminal», porque esas partes ya no existen.
+
 ## [0.2.7]
 
 ### English
