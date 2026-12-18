@@ -291,6 +291,8 @@ section!(
         centered: bool = false,
         /// Always shown and reserved; otherwise it slides out on hover.
         persistent: bool = true,
+        /// Size of the bar, 1 = normal.
+        scale: f32 = 1.0,
         /// An image file for the logo at the top (PNG with transparency
         /// works best); empty uses Norbanner's.
         logo: String = String::new(),
@@ -1032,6 +1034,7 @@ impl Config {
             }
         }
         self.dashboard.scale = self.dashboard.scale.clamp(0.7, 1.5);
+        self.bar.scale = self.bar.scale.clamp(0.7, 1.5);
         if !matches!(
             self.dashboard.lyrics_animation.as_str(),
             "beautiful" | "sweep" | "word" | "line" | "fade"
@@ -1303,6 +1306,7 @@ mod tests {
         assert_eq!(config.border.rounding, 25.0);
         assert!(config.bar.clock.show_date);
         assert!(config.bar.clock.show_icon);
+        assert_eq!(config.bar.scale, 1.0);
         assert_eq!(config.desktop.icon_size, "medium");
         assert_eq!(config.desktop.icon_size_px(), 46);
         assert_eq!(config.bar.entries.len(), 11);
@@ -1411,6 +1415,16 @@ mod tests {
         assert_eq!(config.appearance.neon_height, 4.0);
         assert_eq!(config.appearance.neon_expand, 0.0);
         assert_eq!(config.appearance.neon_intensity, 2.0);
+    }
+
+    #[test]
+    fn the_bar_size_stays_between_seventy_and_a_hundred_and_fifty_percent() {
+        assert_eq!(Bar::default().scale, 1.0);
+        for (asked, kept) in [(0.1, 0.7), (0.7, 0.7), (1.2, 1.2), (1.5, 1.5), (9.0, 1.5)] {
+            let mut config = Config::default();
+            config.bar.scale = asked;
+            assert_eq!(config.sanitized().bar.scale, kept, "{asked}");
+        }
     }
 
     #[test]

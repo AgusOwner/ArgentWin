@@ -420,6 +420,7 @@ export function App() {
     { section: "style", label: t.resetThemeColour, target: "theme-colour", keywords: "reset colour color restablecer tema" },
     { section: "bar", label: t.barPersistent, hint: t.barPersistentHint, target: "bar-position", keywords: "bar persistent siempre visible" },
     { section: "bar", label: t.barSide, target: "bar-position", keywords: "bar side position izquierda derecha arriba abajo" },
+    { section: "bar", label: t.barSize, target: "bar-position", keywords: "bar size tamano barra" },
     { section: "bar", label: t.barCentered, target: "bar-position", keywords: "bar centered centrada" },
     { section: "bar", label: t.barLogo, target: "bar-logo", keywords: "logo icon imagen" },
     { section: "bar", label: t.barEntries, target: "bar-elements", keywords: "bar items elementos iconos" },
@@ -833,6 +834,11 @@ export function App() {
               { value: "bottom", label: t.barSideBottom },
             ]}
             onChange={(side) => change({ bar: { side } })} />
+        </Row>
+        <Row label={t.barSize}>
+          <Slider label={t.barSize} unit="%" min={70} max={150}
+            value={Math.round((config.bar.scale ?? 1) * 100)}
+            onChange={(v) => change({ bar: { scale: v / 100 } })} />
         </Row>
         <Row label={t.barCentered} hint={t.barCenteredHint}>
           <Toggle label={t.barCentered} checked={config.bar.centered ?? false}

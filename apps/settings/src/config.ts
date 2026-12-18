@@ -73,6 +73,7 @@ export interface Config {
     /** Items gathered in the middle on a glass island. */
     centered?: boolean;
     persistent: boolean;
+    scale?: number;
     /** Image file for the logo; empty uses Norbanner's. */
     logo: string;
     showOnHover: boolean;

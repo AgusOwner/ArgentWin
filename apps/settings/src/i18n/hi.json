@@ -54,6 +54,7 @@
   "barSideTop": "ऊपर",
   "barSideBottom": "नीचे",
   "side": "ओर",
+  "barSize": "बार का आकार",
   "barCentered": "बीच में",
   "barCenteredHint": "बार के आइटम को बीच में एक नरम काँच के द्वीप पर इकट्ठा करता है, डॉक की तरह।",
   "barEntries": "आइटम",

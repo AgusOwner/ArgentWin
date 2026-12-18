@@ -54,6 +54,7 @@
   "barSideTop": "Cima",
   "barSideBottom": "Baixo",
   "side": "Lado",
+  "barSize": "Tamanho da barra",
   "barCentered": "Centralizada",
   "barCenteredHint": "Reúne os itens da barra no centro sobre uma ilha de vidro suave, como um dock.",
   "barEntries": "Itens",

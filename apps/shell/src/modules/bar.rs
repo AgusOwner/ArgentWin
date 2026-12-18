@@ -9,6 +9,7 @@
 
 use std::time::Instant;
 
+use norbanner_config::Config;
 use norbanner_core::{
     anim::{Anim, Curve},
     geom::Rect,
@@ -85,6 +86,13 @@ impl BarState {
 /// The bar's full width for these tokens and border.
 pub fn width(ui_inner: f32, border: f32, padding_small: f32) -> f32 {
     ui_inner + padding_small.max(border) * 2.0
+}
+
+/// The bar's full width on a screen Windows scales by `screen_scale`, at
+/// the user's size for it.
+pub fn width_for(config: &Config, screen_scale: f32) -> f32 {
+    let t = crate::tokens::Tokens::for_bar(config, screen_scale);
+    width(t.bar_inner, config.border.thickness, t.padding.small)
 }
 
 enum Entry {

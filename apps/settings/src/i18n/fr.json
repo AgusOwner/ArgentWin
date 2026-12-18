@@ -54,6 +54,7 @@
   "barSideTop": "Haut",
   "barSideBottom": "Bas",
   "side": "Côté",
+  "barSize": "Taille de la barre",
   "barCentered": "Centrée",
   "barCenteredHint": "Regroupe les éléments de la barre au milieu sur un îlot de verre doux, comme un dock.",
   "barEntries": "Éléments",

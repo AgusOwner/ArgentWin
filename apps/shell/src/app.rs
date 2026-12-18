@@ -1836,9 +1836,8 @@ impl App {
         let enabled = self.config.general.reserve_space;
         let border = self.config.border.thickness;
         for screen in &mut self.screens {
-            let t = Tokens::for_scale(&self.config, screen.scale);
             let bar = if self.config.bar.persistent {
-                bar::width(t.bar_inner, border, t.padding.small)
+                bar::width_for(&self.config, screen.scale)
             } else {
                 border
             };
@@ -6683,8 +6682,7 @@ impl App {
         // take it.
         let carrying = self.desk_icon_drag.as_ref().is_some_and(|d| d.moved);
         for screen in &mut self.screens {
-            let t = Tokens::for_scale(config, screen.scale);
-            let full_bar = bar::width(t.bar_inner, config.border.thickness, t.padding.small);
+            let full_bar = bar::width_for(config, screen.scale);
             let pointer = screen.pointer;
             let bar_edge = Edge::from(config.bar.side);
             let p = screen.placements;

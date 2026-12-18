@@ -54,6 +54,7 @@
   "barSideTop": "Arriba",
   "barSideBottom": "Abajo",
   "side": "Lado",
+  "barSize": "Tamaño de la barra",
   "barCentered": "Centrada",
   "barCenteredHint": "Reúne los elementos de la barra en el centro sobre una isla de cristal suave, como un dock.",
   "barEntries": "Elementos",

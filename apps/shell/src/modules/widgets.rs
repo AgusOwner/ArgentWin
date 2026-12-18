@@ -228,7 +228,11 @@ pub fn rect_of(widget: &Widget, bounds: Rect, safe: Rect) -> Rect {
 pub fn safe_area(config: &Config, t: &crate::tokens::Tokens, bounds: Rect) -> Rect {
     let border = config.border.thickness;
     let bar = if config.bar.persistent {
-        super::bar::width(t.bar_inner, border, t.padding.small)
+        super::bar::width(
+            t.bar_inner * config.bar.scale,
+            border,
+            t.padding.small * config.bar.scale,
+        )
     } else {
         border
     };
@@ -4502,30 +4506,32 @@ mod tests {
         // Placed hard against every corner.
         let corners = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
         for side in [Side::Left, Side::Right, Side::Top, Side::Bottom] {
-            let mut config = Config::default();
-            config.bar.side = side;
-            config.bar.persistent = true;
-            let t = crate::tokens::Tokens::for_scale(&config, 1.0);
-            let safe = safe_area(&config, &t, bounds);
-            let bar =
-                crate::modules::bar::width(t.bar_inner, config.border.thickness, t.padding.small);
-            for (x, y) in corners {
-                let widget = Widget {
-                    x,
-                    y,
-                    width: 200.0,
-                    height: 120.0,
-                    ..Widget::default()
-                };
-                let r = rect_of(&widget, bounds, safe);
-                match side {
-                    Side::Left => assert!(r.x >= bar),
-                    Side::Right => assert!(r.right() <= bounds.w - bar),
-                    Side::Top => assert!(r.y >= bar),
-                    Side::Bottom => assert!(r.bottom() <= bounds.h - bar),
+            for scale in [1.0, 1.5] {
+                let mut config = Config::default();
+                config.bar.side = side;
+                config.bar.persistent = true;
+                config.bar.scale = scale;
+                let t = crate::tokens::Tokens::for_scale(&config, 1.0);
+                let safe = safe_area(&config, &t, bounds);
+                let bar = crate::modules::bar::width_for(&config, 1.0);
+                for (x, y) in corners {
+                    let widget = Widget {
+                        x,
+                        y,
+                        width: 200.0,
+                        height: 120.0,
+                        ..Widget::default()
+                    };
+                    let r = rect_of(&widget, bounds, safe);
+                    match side {
+                        Side::Left => assert!(r.x >= bar),
+                        Side::Right => assert!(r.right() <= bounds.w - bar),
+                        Side::Top => assert!(r.y >= bar),
+                        Side::Bottom => assert!(r.bottom() <= bounds.h - bar),
+                    }
+                    assert!(r.x >= safe.x && r.right() <= safe.right());
+                    assert!(r.y >= safe.y && r.bottom() <= safe.bottom());
                 }
-                assert!(r.x >= safe.x && r.right() <= safe.right());
-                assert!(r.y >= safe.y && r.bottom() <= safe.bottom());
             }
         }
     }

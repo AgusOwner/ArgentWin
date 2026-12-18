@@ -54,6 +54,7 @@
   "barSideTop": "上",
   "barSideBottom": "下",
   "side": "位置",
+  "barSize": "栏大小",
   "barCentered": "居中",
   "barCenteredHint": "将栏中的项目集中在中间的柔和玻璃岛上，就像程序坞。",
   "barEntries": "项目",

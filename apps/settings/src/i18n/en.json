@@ -54,6 +54,7 @@
   "barSideTop": "Top",
   "barSideBottom": "Bottom",
   "side": "Side",
+  "barSize": "Bar size",
   "barCentered": "Centered",
   "barCenteredHint": "Gathers the bar's items in the middle on a soft glass island, like a dock.",
   "barEntries": "Items",

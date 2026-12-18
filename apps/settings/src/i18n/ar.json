@@ -54,6 +54,7 @@
   "barSideTop": "أعلى",
   "barSideBottom": "أسفل",
   "side": "الجهة",
+  "barSize": "حجم الشريط",
   "barCentered": "في المنتصف",
   "barCenteredHint": "يجمع عناصر الشريط في المنتصف على جزيرة زجاجية ناعمة، مثل شريط الإرساء.",
   "barEntries": "العناصر",

@@ -54,6 +54,7 @@
   "barSideTop": "উপরে",
   "barSideBottom": "নিচে",
   "side": "দিক",
+  "barSize": "বারের আকার",
   "barCentered": "কেন্দ্রে",
   "barCenteredHint": "বারের আইটেমগুলো মাঝখানে নরম কাচের দ্বীপে একত্র করে, ডকের মতো।",
   "barEntries": "আইটেম",
