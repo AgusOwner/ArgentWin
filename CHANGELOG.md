@@ -6,6 +6,30 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.2.8]
+
+### English
+
+- **Glass that never freezes**: with liquid glass, the panels, the menus, the app previews and the bar's folders show what is behind them live. A moving wallpaper, a video or a window keeps moving under them. Desktop icons no longer mix with a panel's words.
+- **Widgets over a moving wallpaper**: with Wallpaper Engine or an animated wallpaper, glass widgets no longer show a still picture behind them.
+- **A cleaner bar**: with liquid glass the bar has no border or capsule around it, on any side. The line around the windows stays, and an open bubble ends on it without staining the bar.
+- **A liquid glass clock**: a new clock style with see-through glass digits.
+- **Glass folders**: the desktop's glass folder style is now real clear glass.
+- **Drop files into folders**: drag a file onto a folder on Norbanner's desktop to move it inside. The folder lights up, and the move can be undone.
+- **No more black corners**: the dark bits at the four corners of the windows' area are gone.
+- **Norbanner comes back by itself**: if it closes unexpectedly or the graphics driver restarts, it opens again.
+
+### Español
+
+- **Un cristal que nunca se congela**: con el cristal líquido, los paneles, los menús, las vistas previas de las apps y las carpetas de la barra muestran en vivo lo que tienen detrás. Un fondo animado, un video o una ventana se siguen moviendo debajo. Los iconos del escritorio ya no se mezclan con las letras de un panel.
+- **Widgets sobre un fondo en movimiento**: con Wallpaper Engine o un fondo animado, los widgets de cristal ya no muestran una imagen fija detrás.
+- **Una barra más limpia**: con el cristal líquido, la barra ya no tiene borde ni cápsula alrededor, en ningún lado. La línea que rodea las ventanas se mantiene, y una burbuja abierta termina en ella sin manchar la barra.
+- **Un reloj de cristal líquido**: un nuevo estilo de reloj con números de cristal transparente.
+- **Carpetas de cristal**: el estilo de cristal de las carpetas del escritorio ahora es cristal transparente de verdad.
+- **Suelta archivos en carpetas**: arrastra un archivo sobre una carpeta del escritorio de Norbanner para moverlo dentro. La carpeta se ilumina y el movimiento se puede deshacer.
+- **Adiós a las esquinas negras**: los trocitos oscuros en las cuatro esquinas del área de las ventanas desaparecieron.
+- **Norbanner vuelve solo**: si se cierra de golpe o se reinicia el controlador gráfico, se abre otra vez.
+
 ## [0.2.7]
 
 ### English
