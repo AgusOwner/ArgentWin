@@ -132,21 +132,29 @@ impl Quota {
     pub fn summary(&self, now: i64) -> String {
         self.windows(now)
             .iter()
-            .map(|(key, window)| {
-                let label = if *key == "last_5h" { "5h" } else { "7d" };
-                format!("{label} {}%", window.used)
-            })
+            .map(|(key, window)| format!("{} {}%", short_name(key), window.used))
             .collect::<Vec<_>>()
             .join(" | ")
     }
 
-    /// The used fraction of each live window, the five hours first.
-    pub fn lines(&self, now: i64) -> Vec<f32> {
-        self.windows(now)
-            .iter()
-            .map(|(_, window)| f32::from(window.used) / 100.0)
+    /// What the bar's item shows for each row: the window's short name
+    /// (`5h`, `7d`), the percent used and the used fraction.
+    pub fn bar_rows(&self, now: i64) -> Vec<(&'static str, String, f32)> {
+        self.rows(now)
+            .into_iter()
+            .map(|(key, window)| {
+                (
+                    short_name(key),
+                    window.texts(now).0,
+                    f32::from(window.used) / 100.0,
+                )
+            })
             .collect()
     }
+}
+
+fn short_name(key: &str) -> &'static str {
+    if key == "last_5h" { "5h" } else { "7d" }
 }
 
 /// A short span such as `<1m`, `2h 14m` or `3d 4h`.
@@ -484,39 +492,52 @@ mod tests {
     }
 
     #[test]
-    fn the_lines_show_the_five_hours_above_the_week() {
+    fn the_bar_names_each_window_with_its_percent_the_five_hours_first() {
         let quota = Quota {
             saved_at: NOW,
             five_hour: window(42, NOW + 10),
             seven_day: window(18, NOW + 20),
         };
-        assert_eq!(quota.lines(NOW), vec![0.42, 0.18]);
+        assert_eq!(
+            quota.bar_rows(NOW),
+            vec![
+                ("5h", "42%".to_string(), 0.42),
+                ("7d", "18%".to_string(), 0.18)
+            ]
+        );
     }
 
     #[test]
-    fn a_plan_with_only_the_week_shows_one_line() {
+    fn a_plan_with_only_the_week_gets_one_bar_row() {
         let quota = Quota {
             saved_at: NOW,
             five_hour: None,
-            seven_day: window(100, NOW + 20),
+            seven_day: window(27, NOW + 20),
         };
-        assert_eq!(quota.lines(NOW), vec![1.0]);
+        assert_eq!(quota.bar_rows(NOW), vec![("7d", "27%".to_string(), 0.27)]);
+        let full = Quota {
+            seven_day: window(100, NOW + 20),
+            ..quota
+        };
+        assert_eq!(full.bar_rows(NOW), vec![("7d", "100%".to_string(), 1.0)]);
     }
 
     #[test]
-    fn no_windows_show_no_lines() {
-        assert_eq!(Quota::default().lines(NOW), Vec::<f32>::new());
-    }
-
-    #[test]
-    fn expired_windows_show_no_line() {
+    fn the_bar_has_no_rows_without_a_live_window_or_once_the_snapshot_is_stale() {
+        assert_eq!(Quota::default().bar_rows(NOW), Vec::new());
         let quota = Quota {
             saved_at: NOW - 100,
             five_hour: window(90, NOW - 1),
             seven_day: window(0, NOW + 60),
         };
-        assert_eq!(quota.lines(NOW), vec![0.0]);
-        assert_eq!(quota.lines(NOW + 60), Vec::<f32>::new());
+        assert_eq!(quota.bar_rows(NOW), vec![("7d", "0%".to_string(), 0.0)]);
+        assert_eq!(quota.bar_rows(NOW + 60), Vec::new());
+        let stale = Quota {
+            saved_at: NOW - 3601,
+            five_hour: window(42, NOW + 10),
+            seven_day: window(18, NOW + 20),
+        };
+        assert_eq!(stale.bar_rows(NOW), Vec::new());
     }
 
     #[test]
