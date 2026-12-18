@@ -5,6 +5,7 @@
 
 mod blob;
 mod fonts;
+pub mod gel;
 mod outline;
 pub mod paint;
 
@@ -65,6 +66,8 @@ pub struct Gpu {
     pub dwrite: IDWriteFactory6,
     pub fonts: Fonts,
     blob: blob::Pipeline,
+    /// The liquid that drips; `None` inside: it could not be made.
+    gel: std::cell::OnceCell<Option<gel::Pipeline>>,
     /// The sharp wallpaper for liquid glass, and its generation.
     wallpaper: RefCell<Option<(u32, ID3D11ShaderResourceView)>>,
     /// What the frame being drawn goes to, for lenses among Direct2D's.
@@ -154,6 +157,7 @@ impl Gpu {
                 dwrite,
                 fonts,
                 blob,
+                gel: std::cell::OnceCell::new(),
                 wallpaper: RefCell::new(None),
                 target: RefCell::new(None),
             })

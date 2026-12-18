@@ -1269,6 +1269,12 @@ impl Screen {
             liquid: glass.as_ref().map(|(look, _)| Liquid {
                 behind: self.behind.clone(),
                 veil: self.see_live.unwrap_or(0.0),
+                // A frame the user wants solid stays so.
+                shared: if look.solid < 0.95 {
+                    self.openness()
+                } else {
+                    0.0
+                },
                 bezel: look.bezel * s,
                 depth: look.depth * s,
                 blur: look.blur * s,
@@ -1612,6 +1618,15 @@ impl Screen {
         ]
         .into_iter()
         .filter(|p| p.blob.is_some())
+    }
+
+    /// How far out the panel that is most open is, 0 to 1.
+    fn openness(&self) -> f32 {
+        self.open_panels()
+            .filter(|p| p.content.w > 1.0 && p.content.h > 1.0)
+            .map(|p| (p.clip.w * p.clip.h) / (p.content.w * p.content.h))
+            .fold(0.0, f32::max)
+            .clamp(0.0, 1.0)
     }
 
     /// Where the open panels show live what is behind them, in logical

@@ -8,7 +8,7 @@ cbuffer Scene : register(b0)
     float4 params;       // hole radius, smoothing, shadow size, shadow alpha
     float4 surfaceColor; // premultiplied
     float4 shadowColor;  // straight rgb
-    float4 counts;       // x: blob count, y: outline width (px)
+    float4 counts;       // x: blob count, y: outline width (px), z: how much the frame shares the glass of an open panel (0-1)
     float4 glass;        // x: wallpaper behind (0/1), y: tint over it
     float4 cover;        // wallpaper uv = pixel * xy + zw
     float4 outlineColor; // straight rgb, a = strength (0: none)
@@ -299,7 +299,9 @@ float4 liquidGlass(float2 p, float d)
         // its words they get a shade, fading out before the windows.
         float scrim = bare * clash * 0.55 * smoothstep(0.0, 2.0 * bezel, hole);
         frame = float4(ink * scrim, scrim) + frame * (1.0 - scrim);
-        result = lerp(frame, result, panel);
+        // While a panel is open the bar and the frame are of its very glass:
+        // one sheet, with no change of colour where they meet.
+        result = lerp(frame, result, max(panel, counts.z * (1.0 - lone)));
     }
     // A pane with no picture at all behind it (a moving wallpaper, which
     // shows through live) keeps its words readable with a veil.
@@ -331,8 +333,8 @@ float4 liquidGlass(float2 p, float d)
     float sheen = k4 * (0.05 + 0.2 * facing * facing);
     // The windows' frame keeps its line of light, and nothing else.
     glint = max(glint, edge * 0.4 * (1.0 - raised));
-    // Past a drawer too, where a clear frame ends it.
-    glint = max(glint, saturate(1.0 - abs(hole - 1.1) / 1.3) * 0.4 * clear * smoothstep(2.0, 6.0, -d));
+    // Past a drawer too, where a clear frame ends it, unless they share it.
+    glint = max(glint, saturate(1.0 - abs(hole - 1.1) / 1.3) * 0.4 * clear * (1.0 - counts.z) * smoothstep(2.0, 6.0, -d));
     float shine = saturate(glint * 0.85 + sheen * raised);
     result = float4(shine, shine, shine, shine) + result * (1.0 - shine);
     // The far side of the bevel, a touch darker: thickness.

@@ -746,7 +746,7 @@ pub fn widget_size(kind: &str, style: &str) -> (f32, f32) {
         ("music", "spectrum") => (420.0, 170.0),
         ("music", "record") => (480.0, 200.0),
         ("music", "front") => (260.0, 380.0),
-        ("music", "drip") => (300.0, 470.0),
+        ("music", "drip") => (300.0, 540.0),
         ("music", _) => (380.0, 180.0),
         ("lyrics", "lines") => (480.0, 180.0),
         ("lyrics", "beautiful") => (520.0, 320.0),

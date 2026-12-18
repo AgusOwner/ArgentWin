@@ -90,6 +90,7 @@ pub fn liquid(tint: f32, colour: Color) -> Liquid {
         solid: 0.0,
         frosted: false,
         veil: 0.0,
+        shared: 0.0,
         dark: 0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b < 0.5,
     }
 }
@@ -103,9 +104,9 @@ pub fn still_wallpaper(config: &Config, state: &SystemState) -> bool {
 
 /// How much of the theme's colour veils a panel or a menu that shows live
 /// what is behind it: enough for its words over a bright wallpaper.
-pub const VEIL: f32 = 0.5;
+pub const VEIL: f32 = 0.44;
 /// The same over an app's window, whose own words would mix with them.
-pub const VEIL_APP: f32 = 0.74;
+pub const VEIL_APP: f32 = 0.68;
 
 /// The veil of a panel or menu about to open over `at` (screen pixels) if
 /// it has to show live what is behind it: anything there that may move must

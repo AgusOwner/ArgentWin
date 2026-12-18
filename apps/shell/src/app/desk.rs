@@ -417,7 +417,9 @@ impl App {
             .iter()
             .any(|w| w.kind == "clock" && crate::modules::clocks::flipping(w));
         let wallpaper = self.state.wallpaper_before.is_some();
-        fading || dragging || draining || flipping || wallpaper
+        // The drip card, while its shaders are made.
+        let liquid = crate::render::gel::awaited();
+        fading || dragging || draining || flipping || wallpaper || liquid
     }
 
     /// Moves the drip widgets' liquid on: while a song plays it drips and

@@ -2132,78 +2132,202 @@ pub(crate) fn music_front_at(ui: &mut Ui, widget: &Widget, card: Rect, r: Rect, 
     }
 }
 
-/// Drip: a melting glass card, the cover on top, the names, the progress
-/// and the controls under it; its drips fall to the bottom of the screen
-/// (see `drip`).
+/// Drip: a card of dark liquid glass with the cover inside it, the names,
+/// the progress and the controls at its foot; its drips fall to the bottom
+/// of the screen (see `drip`).
 fn music_drip(ui: &mut Ui, widget: &Widget, card: Rect) {
     let t = *ui.t;
-    let p = *ui.pal;
-    let (main, on_main, _) = accent(ui, widget);
+    let (main, _, _) = accent(ui, widget);
     let main = if widget.color == "primary" {
         ui.state.cover_color.unwrap_or(main)
     } else {
         main
     };
-    let body = crate::modules::drip::body(ui, widget, card, main);
     let track = ui.state.media.clone();
     let track = track.as_ref();
+    let cover = widget.shows("cover").then(|| art_key(track));
+    let body = crate::modules::drip::body(ui, widget, card, main, cover);
+    let white = |a: f32| Color::rgba(1.0, 1.0, 1.0, a);
+    // Light of the glass' colour, for what is lit on it.
+    let glow = Color::rgba(
+        0.35 + main.r * 0.65,
+        0.35 + main.g * 0.65,
+        0.35 + main.b * 0.65,
+        1.0,
+    );
     let (title, artist) = title_and_artist(track);
-    let inner = body.inset((card.w * 0.075).max(t.spacing.medium));
-    let gap = t.spacing.medium;
-    let controls_h = if widget.shows("controls") {
-        (inner.w * 0.16).clamp(28.0, 42.0)
-    } else {
-        0.0
-    };
-    let title_h = if widget.shows("title") {
-        t.font.normal * 1.5
-    } else {
-        0.0
-    };
-    let artist_h = if widget.shows("artist") {
-        t.font.smaller * 1.5
-    } else {
-        0.0
-    };
-    let progress_h = 4.0 + t.spacing.small + time_size(ui, inner.w) * 1.4;
-    let side = (inner.h - title_h - artist_h - progress_h - controls_h - gap * 3.0)
-        .min(inner.w)
-        .max(0.0);
-    let cover = Rect::new(inner.x + (inner.w - side) / 2.0, inner.y, side, side);
-    if side > 8.0 {
-        cover_art(ui, track, cover, t.rounding.medium, main);
+    let pad = body.w * 0.085;
+    let r = Rect::new(body.x + pad, body.y, body.w - pad * 2.0, body.h - pad);
+    // From the foot up, each part as big as the card is wide.
+    let mut bottom = r.bottom();
+    if widget.shows("controls") {
+        let h = (r.w * 0.2).clamp(34.0, 76.0);
+        drip_controls(ui, track, Rect::new(r.x, bottom - h, r.w, h), glow);
+        bottom -= h + r.w * 0.05;
     }
-    let mut y = cover.bottom() + gap;
-    if title_h > 0.0 {
+    let (position, duration) = position_of(track);
+    if widget.shows("time") && duration > 0.0 {
+        let size = time_size(ui, r.w);
+        let style = TextStyle::new(size).weight(500.0);
+        let h = size * 1.4;
+        let at = Rect::new(r.x, bottom - h, r.w, h);
+        ui.p.text(&format_time(position), at, style, white(0.82));
+        let total = format_time(duration);
+        let (tw, _) = ui.p.measure(&total, style);
         ui.p.text(
-            &title,
-            Rect::new(inner.x, y, inner.w, title_h),
-            TextStyle::new(t.font.normal)
-                .weight(700.0)
-                .face(&widget.font),
-            p.on_surface,
+            &total,
+            Rect::new(r.right() - tw - 1.0, at.y, tw + 2.0, h),
+            style,
+            white(0.82),
         );
-        y += title_h;
+        bottom -= h + t.spacing.small;
     }
-    if artist_h > 0.0 {
+    if widget.shows("progress") && duration > 0.0 {
+        let thick = (r.w * 0.016).clamp(3.0, 7.0);
+        let done = (position / duration).clamp(0.0, 1.0);
+        let knob = thick * 1.25;
+        let bar = Rect::new(r.x, bottom - knob - thick / 2.0, r.w, thick);
+        ui.p.rect(bar, thick / 2.0, white(0.18));
+        let lit = Rect::new(bar.x, bar.y, (bar.w * done).max(thick), thick);
+        ui.p.glow(lit, thick / 2.0, glow.with_alpha(0.55), thick * 1.6);
+        ui.p.rect(lit, thick / 2.0, white(0.97));
+        let (kx, ky) = (
+            (bar.x + bar.w * done).clamp(bar.x + knob, bar.right() - knob),
+            bar.y + thick / 2.0,
+        );
+        let dot = Rect::new(kx - knob, ky - knob, knob * 2.0, knob * 2.0);
+        ui.p.glow(dot, knob, glow.with_alpha(0.95), knob * 2.4);
+        ui.p.circle(kx, ky, knob, white(1.0));
+        bottom -= knob * 2.0 + r.w * 0.04;
+    }
+    if widget.shows("artist") {
+        let size = (r.w * 0.066).clamp(t.font.smaller, t.font.large * 1.4);
+        let h = size * 1.4;
         ui.p.text(
             &artist,
-            Rect::new(inner.x, y, inner.w, artist_h),
-            TextStyle::new(t.font.smaller).weight(500.0),
-            p.on_surface_variant,
+            Rect::new(r.x, bottom - h, r.w, h),
+            TextStyle::new(size).weight(450.0),
+            white(0.76),
         );
-        y += artist_h;
+        bottom -= h;
     }
-    progress_line(
-        ui,
-        widget,
-        track,
-        Rect::new(inner.x, y + gap * 0.5, inner.w, progress_h),
-        main,
+    if widget.shows("title") {
+        // Large, and smaller for a long name before it is cut.
+        let most = (r.w * 0.105).clamp(t.font.normal, t.font.large * 2.4);
+        let style = |size: f32| TextStyle::new(size).weight(800.0).face(&widget.font);
+        let (tw, _) = ui.p.measure(&title, style(most));
+        let size = (most * (r.w / tw.max(1.0)).min(1.0)).max(most * 0.68);
+        let h = most * 1.35;
+        let at = Rect::new(r.x, bottom - h, r.w, h);
+        let shade = Rect::new(at.x, at.y + 1.5, at.w, at.h);
+        ui.p.text(&title, shade, style(size), Color::rgba(0.0, 0.0, 0.0, 0.5));
+        ui.p.text(&title, at, style(size), white(1.0));
+    }
+}
+
+/// The drip card's controls: shuffle and repeat at the ends, as the song's
+/// player has them, and a ring of light around play.
+fn drip_controls(ui: &mut Ui, track: Option<&crate::media::Track>, row: Rect, glow: Color) {
+    let (cx, cy) = row.center();
+    let white = |a: f32| Color::rgba(1.0, 1.0, 1.0, a);
+    let half = row.h / 2.0;
+    let ring = Rect::new(cx - half, cy - half, row.h, row.h);
+    let can = track.is_some_and(|t| t.toggle);
+    ui.p.glow(
+        ring,
+        half,
+        glow.with_alpha(if can { 0.6 } else { 0.2 }),
+        row.h * 0.28,
     );
-    if controls_h > 0.0 {
-        let row = Rect::new(inner.x, inner.bottom() - controls_h, inner.w, controls_h);
-        trio(ui, track, row, main, on_main, p.on_surface);
+    ui.p.rect_vgradient(
+        ring,
+        half,
+        Color::rgba(glow.r * 0.06, glow.g * 0.06, glow.b * 0.06, 0.95),
+        Color::rgba(glow.r * 0.28, glow.g * 0.28, glow.b * 0.28, 0.95),
+    );
+    ui.p.outline(
+        ring,
+        half,
+        (row.h * 0.028).max(1.2),
+        glow.with_alpha(if can { 0.95 } else { 0.4 }),
+    );
+    let glyph = if track.is_some_and(|t| t.playing) {
+        icons::PAUSE
+    } else {
+        icons::PLAY_ARROW
+    };
+    if can {
+        ui.icon_button(
+            ring,
+            glyph,
+            row.h * 0.56,
+            1.0,
+            None,
+            white(1.0),
+            Action::Media(Control::PlayPause),
+        );
+    } else {
+        ui.p.icon(glyph, cx, cy, row.h * 0.56, 1.0, white(0.4));
+    }
+    let shuffle = track.and_then(|t| t.shuffle);
+    let repeat = track.and_then(|t| t.repeat);
+    let side = row.h * 0.62;
+    let end = row.w / 2.0 - side * 0.32;
+    let near = (row.w * 0.262).max(half + side * 0.45);
+    let lit = |on: bool| if on { glow } else { glow.with_alpha(0.55) };
+    for (dx, glyph, size, control, ink) in [
+        (
+            -near,
+            icons::SKIP_PREVIOUS,
+            0.95,
+            track
+                .is_some_and(|t| t.previous)
+                .then_some(Control::Previous),
+            white(0.95),
+        ),
+        (
+            near,
+            icons::SKIP_NEXT,
+            0.95,
+            track.is_some_and(|t| t.next).then_some(Control::Next),
+            white(0.95),
+        ),
+        (
+            -end,
+            icons::SHUFFLE,
+            0.62,
+            shuffle.map(|_| Control::Shuffle),
+            lit(shuffle == Some(true)),
+        ),
+        (
+            end,
+            if repeat == Some(crate::media::Repeat::One) {
+                icons::REPEAT_ONE
+            } else {
+                icons::REPEAT
+            },
+            0.62,
+            repeat.map(|_| Control::Repeat),
+            lit(repeat.is_some_and(|r| r != crate::media::Repeat::Off)),
+        ),
+    ] {
+        let at = Rect::new(cx + dx - side / 2.0, cy - side / 2.0, side, side);
+        match control {
+            Some(control) => {
+                ui.icon_button(
+                    at,
+                    glyph,
+                    side * size,
+                    1.0,
+                    None,
+                    ink,
+                    Action::Media(control),
+                );
+            }
+            None => {
+                ui.p.icon(glyph, cx + dx, cy, side * size, 1.0, white(0.25));
+            }
+        }
     }
 }
 

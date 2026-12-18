@@ -100,6 +100,9 @@ pub struct Liquid {
     /// The theme's colour over what shows live through a panel, when there
     /// is no picture of it (a moving wallpaper); 0: no panel is like that.
     pub veil: f32,
+    /// How much the frame and the bar are of the open panel's glass (0: none
+    /// is open, 1: all of it), so their colours match.
+    pub shared: f32,
 }
 
 #[repr(C)]
@@ -131,9 +134,9 @@ pub struct Pipeline {
     constants: ID3D11Buffer,
     /// Premultiplied "over", and a rasterizer that obeys a scissor, for
     /// lone lenses drawn among Direct2D's.
-    over: ID3D11BlendState,
-    scissor: ID3D11RasterizerState,
-    sampler: ID3D11SamplerState,
+    pub(super) over: ID3D11BlendState,
+    pub(super) scissor: ID3D11RasterizerState,
+    pub(super) sampler: ID3D11SamplerState,
     /// The wallpaper texture and the generation it was made from.
     wallpaper: RefCell<Option<(u32, ID3D11ShaderResourceView)>>,
 }
@@ -237,15 +240,15 @@ pub fn cover(iw: u32, ih: u32, w: u32, h: u32) -> [f32; 4] {
     ]
 }
 
-fn compile(entry: PCSTR, target: PCSTR) -> Result<Vec<u8>> {
+pub fn compile(source: &str, entry: PCSTR, target: PCSTR) -> Result<Vec<u8>> {
     let mut code: Option<ID3DBlob> = None;
     let mut errors: Option<ID3DBlob> = None;
     // SAFETY: The source outlives the call; blobs are owned locals.
     let result = unsafe {
         D3DCompile(
-            SOURCE.as_ptr().cast(),
-            SOURCE.len(),
-            s!("blob.hlsl"),
+            source.as_ptr().cast(),
+            source.len(),
+            s!("shader.hlsl"),
             None,
             None,
             entry,
@@ -279,8 +282,8 @@ fn compile(entry: PCSTR, target: PCSTR) -> Result<Vec<u8>> {
 
 impl Pipeline {
     pub fn new(device: &ID3D11Device) -> Result<Self> {
-        let vs_code = compile(s!("vs"), s!("vs_4_0"))?;
-        let ps_code = compile(s!("ps"), s!("ps_4_0"))?;
+        let vs_code = compile(SOURCE, s!("vs"), s!("vs_4_0"))?;
+        let ps_code = compile(SOURCE, s!("ps"), s!("ps_4_0"))?;
         let mut vs = None;
         let mut ps = None;
         let mut constants = None;
@@ -434,6 +437,7 @@ impl Pipeline {
             constants.liquid_frame[0] = liquid.solid;
             constants.liquid_frame[1] = if liquid.frosted { 1.0 } else { 0.0 };
             constants.liquid_frame[3] = liquid.veil;
+            constants.counts[2] = liquid.shared;
             constants.liquid_has[3] = if liquid.clear { 1.0 } else { 0.0 };
             // The shader tints with the plain colour.
             constants.surface = [c.r, c.g, c.b, 1.0];
@@ -560,8 +564,8 @@ mod tests {
     /// show here, not as a shell that cannot draw.
     #[test]
     fn the_shader_compiles() -> Result<()> {
-        compile(s!("vs"), s!("vs_4_0"))?;
-        compile(s!("ps"), s!("ps_4_0"))?;
+        compile(SOURCE, s!("vs"), s!("vs_4_0"))?;
+        compile(SOURCE, s!("ps"), s!("ps_4_0"))?;
         Ok(())
     }
 
