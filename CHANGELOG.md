@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **Windows and player together in a playing app's card**: hovering a bar app with several windows while it plays or has paused audio or video now shows the window pictures as usual, with the player below them. Each window row has its own close button. With the player, the card lists up to 5 windows instead of 6.
+
+### Español
+
+- **Ventanas y reproductor juntos en la tarjeta de una app que suena**: al pasar el ratón por una app de la barra con varias ventanas mientras reproduce o tiene en pausa audio o vídeo, la tarjeta muestra las imágenes de las ventanas como siempre, con el reproductor debajo. Cada fila de ventana tiene su propio botón de cerrar. Con el reproductor, la tarjeta lista hasta 5 ventanas en lugar de 6.
+
 ## [0.2.7]
 
 ### English
