@@ -59,6 +59,16 @@ impl RawWindow {
             resets_at: raw.resets_at as i64,
         })
     }
+
+    fn unexpected(limits: &Value) -> bool {
+        limits.as_object().is_none_or(|limits| {
+            ["five_hour", "seven_day"].into_iter().any(|key| {
+                limits
+                    .get(key)
+                    .is_some_and(|raw| !raw.is_null() && Self::deserialize(raw).is_err())
+            })
+        })
+    }
 }
 
 fn rate_limits(input: &[u8]) -> Option<Value> {
@@ -177,8 +187,8 @@ pub fn save(path: &Path, quota: &Quota) -> io::Result<()> {
 
 /// Reads the status-line input, prints the summary or the input itself with
 /// `tee`, then saves the snapshot when `rate_limits` has a readable window.
-/// `rate_limits` without one is an `InvalidData` error that keeps the old
-/// snapshot.
+/// `rate_limits` without windows keeps the old snapshot; one that is not an
+/// object or has a window that cannot be read is an `InvalidData` error.
 pub fn capture(
     mut input: impl Read,
     output: &mut impl Write,
@@ -206,15 +216,14 @@ pub fn capture(
         }
     }
     .and_then(|()| output.flush());
-    match quota {
-        Some(quota) => save(path, &quota)?,
-        None if limits.is_some() => {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "rate_limits has no readable window",
-            ));
-        }
-        None => {}
+    if let Some(quota) = quota {
+        save(path, &quota)?;
+    }
+    if limits.as_ref().is_some_and(RawWindow::unexpected) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "rate_limits is not an object or has a window that cannot be read",
+        ));
     }
     printed
 }
@@ -618,32 +627,95 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn capture_reports_rate_limits_it_cannot_read_and_keeps_the_old_snapshot() -> Test {
-        let path = temp_file("unreadable");
-        let old = Quota {
-            saved_at: 1,
-            five_hour: window(5, NOW + 10),
-            seven_day: None,
-        };
-        save(&path, &old)?;
-        for input in [
-            r#"{"rate_limits":{}}"#,
-            r#"{"rate_limits":{"five_hour":null,"seven_day":null}}"#,
-            r#"{"rate_limits":{"five_hour":{"used_percentage":"42","resets_at":1008400}}}"#,
-        ] {
-            let mut output = Vec::new();
-            let result = capture(input.as_bytes(), &mut output, true, &path, NOW);
-            assert_eq!(
-                result.map_err(|error| error.kind()),
-                Err(io::ErrorKind::InvalidData),
-                "{input}"
-            );
-            assert_eq!(output, input.as_bytes());
-        }
+    const OLD: Quota = Quota {
+        saved_at: 1,
+        five_hour: Some(Window {
+            used: 5,
+            resets_at: NOW + 10,
+        }),
+        seven_day: None,
+    };
+
+    type Captured = (Result<(), io::ErrorKind>, Vec<u8>, Option<Quota>);
+
+    fn capture_over_old(name: &str, limits: &str, tee: bool) -> Result<Captured, Box<dyn Error>> {
+        let path = temp_file(name);
+        save(&path, &OLD)?;
+        let input = format!(r#"{{"rate_limits":{limits}}}"#);
+        let mut output = Vec::new();
+        let result = capture(input.as_bytes(), &mut output, tee, &path, NOW);
         let loaded = load(&path);
         fs::remove_file(&path)?;
-        assert_eq!(loaded?, Some(old));
+        Ok((result.map_err(|error| error.kind()), output, loaded?))
+    }
+
+    #[test]
+    fn capture_takes_rate_limits_without_windows_as_nothing_to_save() -> Test {
+        for limits in [
+            "{}",
+            r#"{"five_hour":null,"seven_day":null}"#,
+            r#"{"five_hour":null}"#,
+            r#"{"other":{"used_percentage":1,"resets_at":2}}"#,
+        ] {
+            let input = format!(r#"{{"rate_limits":{limits}}}"#);
+            let (result, output, saved) = capture_over_old("no-windows-tee", limits, true)?;
+            assert_eq!(result, Ok(()), "{limits}");
+            assert_eq!(output, input.as_bytes(), "{limits}");
+            assert_eq!(saved, Some(OLD), "{limits}");
+            let (result, output, saved) = capture_over_old("no-windows", limits, false)?;
+            assert_eq!(result, Ok(()), "{limits}");
+            assert!(output.is_empty(), "{limits}");
+            assert_eq!(saved, Some(OLD), "{limits}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn capture_reports_rate_limits_that_are_not_an_object_and_keeps_the_old_snapshot() -> Test {
+        for limits in [r#""limits""#, "5", "[]", "true"] {
+            let input = format!(r#"{{"rate_limits":{limits}}}"#);
+            let (result, output, saved) = capture_over_old("not-an-object", limits, true)?;
+            assert_eq!(result, Err(io::ErrorKind::InvalidData), "{limits}");
+            assert_eq!(output, input.as_bytes(), "{limits}");
+            assert_eq!(saved, Some(OLD), "{limits}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn capture_reports_a_window_it_cannot_read_and_keeps_the_old_snapshot() -> Test {
+        for limits in [
+            r#"{"five_hour":"5h"}"#,
+            r#"{"five_hour":[]}"#,
+            r#"{"five_hour":{"used_percentage":"42","resets_at":1008400}}"#,
+            r#"{"five_hour":{"used_percentage":null,"resets_at":1008400}}"#,
+            r#"{"five_hour":{"used_percentage":42}}"#,
+            r#"{"seven_day":{"resets_at":1259200},"five_hour":null}"#,
+        ] {
+            let input = format!(r#"{{"rate_limits":{limits}}}"#);
+            let (result, output, saved) = capture_over_old("bad-window", limits, true)?;
+            assert_eq!(result, Err(io::ErrorKind::InvalidData), "{limits}");
+            assert_eq!(output, input.as_bytes(), "{limits}");
+            assert_eq!(saved, Some(OLD), "{limits}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn capture_saves_the_readable_window_and_reports_the_other() -> Test {
+        let limits = r#"{"five_hour":{"used_percentage":"42","resets_at":1008400},
+            "seven_day":{"used_percentage":18,"resets_at":1259200}}"#;
+        let (result, output, saved) = capture_over_old("one-bad-window", limits, false)?;
+        assert_eq!(result, Err(io::ErrorKind::InvalidData));
+        assert_eq!(String::from_utf8(output)?, "7d 18%\n");
+        assert_eq!(
+            saved,
+            Some(Quota {
+                saved_at: NOW,
+                five_hour: None,
+                seven_day: window(18, 1_259_200),
+            })
+        );
         Ok(())
     }
 

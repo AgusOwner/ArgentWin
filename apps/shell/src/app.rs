@@ -1225,6 +1225,8 @@ pub struct App {
     wifi_scanned: Option<Instant>,
     /// The weather error most recently written to the shell log.
     weather_error_logged: Option<String>,
+    /// The Claude quota error most recently written to the shell log.
+    claude_quota_error_logged: Option<String>,
     /// When the Bluetooth panel last looked.
     bluetooth_looked: Option<Instant>,
     pub quit: bool,
@@ -1409,6 +1411,7 @@ impl App {
             after_overlay: None,
             wifi_scanned: None,
             weather_error_logged: None,
+            claude_quota_error_logged: None,
             bluetooth_looked: None,
             quit: false,
             return_to_windows: false,
@@ -6199,7 +6202,20 @@ impl App {
                 }
                 Work::WallpaperSet(path, ok) => self.wallpaper_set(&path, ok),
                 Work::Claude(usage, quota) => {
-                    let quota = quota.unwrap_or_else(|_| self.state.claude_quota.clone());
+                    let quota = match quota {
+                        Ok(quota) => {
+                            self.claude_quota_error_logged = None;
+                            quota
+                        }
+                        Err(error) => {
+                            let error = error.to_string();
+                            if self.claude_quota_error_logged.as_deref() != Some(error.as_str()) {
+                                norbanner_shell::log::line(&format!("claude quota: {error}"));
+                                self.claude_quota_error_logged = Some(error);
+                            }
+                            self.state.claude_quota.clone()
+                        }
+                    };
                     if self.state.claude.as_ref() != Some(&usage)
                         || self.state.claude_quota != quota
                     {
