@@ -1980,7 +1980,6 @@ const WORDS: &[(&str, [&str; 4])] = &[
     ("terminal", ["Terminal", "Terminal", "Terminal", "Terminal"]),
     ("summary", ["Summary", "Resumen", "Résumé", "Resumo"]),
     ("chart", ["Chart", "Gráfico", "Graphique", "Gráfico"]),
-    ("limits", ["Limits", "Límites", "Limites", "Limites"]),
     (
         "tokens_today",
         [
@@ -1999,15 +1998,6 @@ const WORDS: &[(&str, [&str; 4])] = &[
             "se reinicia en {}",
             "se réinitialise dans {}",
             "reinicia em {}",
-        ],
-    ),
-    (
-        "updated_ago",
-        [
-            "updated {} ago",
-            "actualizado hace {}",
-            "mis à jour il y a {}",
-            "atualizado há {}",
         ],
     ),
     ("reading", ["Reading…", "Leyendo…", "Lecture…", "Lendo…"]),

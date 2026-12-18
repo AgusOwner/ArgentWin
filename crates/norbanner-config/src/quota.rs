@@ -28,6 +28,17 @@ pub struct Window {
     pub resets_at: i64,
 }
 
+impl Window {
+    /// The percent used, such as `27%`, and the time from `now` to the
+    /// reset, such as `5d 7h`.
+    pub fn texts(&self, now: i64) -> (String, String) {
+        (
+            format!("{}%", self.used),
+            short_duration(self.resets_at.saturating_sub(now)),
+        )
+    }
+}
+
 /// The last quota snapshot; a window the plan does not have is absent.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -105,6 +116,16 @@ impl Quota {
             .into_iter()
             .filter_map(|(key, window)| Some((key, window.filter(|w| w.resets_at > now)?)))
             .collect()
+    }
+
+    /// The windows the Claude widget gives a row: the live ones, none once
+    /// the snapshot is stale.
+    pub fn rows(&self, now: i64) -> Vec<(&'static str, Window)> {
+        if self.is_stale(now) {
+            Vec::new()
+        } else {
+            self.windows(now)
+        }
     }
 
     /// An ASCII line such as `5h 42% | 7d 18%`, empty when no window is live.
@@ -853,5 +874,67 @@ mod tests {
         assert!(!saved(NOW + 60).is_stale(NOW));
         assert!(saved(i64::MIN).is_stale(NOW));
         assert!(!saved(i64::MAX).is_stale(i64::MIN));
+    }
+
+    #[test]
+    fn a_plan_with_only_the_week_gets_one_row() {
+        let quota = Quota {
+            saved_at: NOW,
+            five_hour: None,
+            seven_day: window(27, NOW + 20),
+        };
+        assert_eq!(
+            quota.rows(NOW),
+            vec![(
+                "week",
+                Window {
+                    used: 27,
+                    resets_at: NOW + 20
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn both_windows_get_a_row_the_five_hours_first() {
+        let quota = Quota {
+            saved_at: NOW,
+            five_hour: window(42, NOW + 10),
+            seven_day: window(18, NOW + 20),
+        };
+        let keys: Vec<_> = quota.rows(NOW).into_iter().map(|(key, _)| key).collect();
+        assert_eq!(keys, ["last_5h", "week"]);
+    }
+
+    #[test]
+    fn no_rows_without_a_live_window_or_once_the_snapshot_is_stale() {
+        assert_eq!(Quota::default().rows(NOW), Vec::new());
+        let expired = Quota {
+            saved_at: NOW,
+            five_hour: window(90, NOW - 1),
+            seven_day: window(10, NOW),
+        };
+        assert_eq!(expired.rows(NOW), Vec::new());
+        let old = Quota {
+            saved_at: NOW - 3601,
+            five_hour: window(42, NOW + 10),
+            seven_day: window(18, NOW + 20),
+        };
+        assert_eq!(old.rows(NOW), Vec::new());
+        assert_eq!(old.rows(NOW - 1).len(), 2);
+    }
+
+    #[test]
+    fn a_row_reads_the_percent_used_and_the_time_to_the_reset() {
+        let week = Window {
+            used: 27,
+            resets_at: NOW + 5 * 86_400 + 7 * 3600 + 59 * 60,
+        };
+        assert_eq!(week.texts(NOW), ("27%".to_string(), "5d 7h".to_string()));
+        let full = Window {
+            used: 100,
+            resets_at: NOW + 30,
+        };
+        assert_eq!(full.texts(NOW), ("100%".to_string(), "<1m".to_string()));
     }
 }

@@ -590,7 +590,7 @@ pub const WIDGET_STYLES: &[(&str, &[&str])] = &[
             "crystal", "wave", "vinyl", "poster", "pill", "spectrum", "record", "front", "drip",
         ],
     ),
-    ("claude", &["summary", "chart", "limits"]),
+    ("claude", &["summary", "chart"]),
     (
         "lyrics",
         &[
@@ -714,9 +714,8 @@ pub fn widget_min_size(kind: &str, style: &str) -> (f32, f32) {
         ("notes", _) => (190.0, 150.0),
         ("system", "bars") => (250.0, 160.0),
         ("system", _) => (270.0, 130.0),
-        ("claude", "chart") => (270.0, 200.0),
-        ("claude", "limits") => (250.0, 170.0),
-        ("claude", _) => (270.0, 160.0),
+        ("claude", "chart") => (270.0, 220.0),
+        ("claude", _) => (270.0, 170.0),
         ("visualizer", "circle" | "pulse") => (150.0, 150.0),
         ("visualizer", _) => (160.0, 70.0),
         _ => (120.0, 80.0),
@@ -760,7 +759,6 @@ pub fn widget_size(kind: &str, style: &str) -> (f32, f32) {
         ("system", "bars") => (300.0, 180.0),
         ("system", _) => (330.0, 150.0),
         ("claude", "chart") => (330.0, 230.0),
-        ("claude", "limits") => (330.0, 210.0),
         ("claude", _) => (330.0, 180.0),
         ("visualizer", "circle" | "pulse") => (240.0, 240.0),
         ("visualizer", "minimal") => (220.0, 100.0),
@@ -1034,6 +1032,9 @@ impl Config {
                     w.color = "#ffffff".into();
                 }
             }
+            if w.kind == "claude" && w.style == "limits" {
+                w.style = "summary".into();
+            }
         }
         self.dashboard.scale = self.dashboard.scale.clamp(0.7, 1.5);
         if !matches!(
@@ -1284,6 +1285,25 @@ mod tests {
             assert_eq!((w.style.as_str(), w.background.as_str()), ("huge", "none"));
         }
         assert_eq!(config.desktop.widgets[0].width, 500.0);
+        Ok(())
+    }
+
+    #[test]
+    fn the_limits_style_becomes_the_claude_summary() -> Result<(), serde_json::Error> {
+        let config: Config = serde_json::from_str(
+            r#"{"desktop":{"widgets":[{"kind":"claude","style":"limits","height":170}],
+                "layouts":{"1x1":[{"kind":"claude","style":"limits"}]},
+                "themes":[{"widgets":[{"kind":"claude","style":"limits"}]}]}}"#,
+        )?;
+        let config = config.sanitized();
+        for w in [
+            &config.desktop.widgets[0],
+            &config.desktop.layouts["1x1"][0],
+            &config.desktop.themes[0].widgets[0],
+        ] {
+            assert_eq!(w.style, "summary");
+        }
+        assert_eq!(config.desktop.widgets[0].height, 170.0);
         Ok(())
     }
 

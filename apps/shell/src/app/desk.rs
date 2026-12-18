@@ -729,7 +729,7 @@ impl App {
                     "clock" => widget.shows("seconds") || clock_minute_changed,
                     "music" => playing,
                     "calendar" => clock_minute_changed,
-                    "claude" => widget.style == "limits" && clock_minute_changed,
+                    "claude" => clock_minute_changed && self.state.claude_quota.is_some(),
                     "system" => {
                         sample = true;
                         true

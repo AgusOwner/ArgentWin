@@ -291,7 +291,7 @@
   "desktopWallpaper": "Fondo detrás del escritorio",
   "desktopSampleScreen": "Muestrear la pantalla para los colores",
   "claudeQuota": "Límites del plan de Claude Code",
-  "claudeQuotaHint": "El estilo Límites del widget de Claude muestra el uso de tu plan en 5 horas y en la semana. Añade esta línea a .claude\\settings.json en tu carpeta de usuario: Claude Code envía los límites cada vez que actualiza su línea de estado.",
+  "claudeQuotaHint": "El widget de Claude también muestra el uso de tu plan en 5 horas y en la semana. Añade esta línea a .claude\\settings.json en tu carpeta de usuario: Claude Code envía los límites cada vez que actualiza su línea de estado.",
   "claudeQuotaChain": "¿Ya tienes una línea de estado? Pon esto delante de su comando",
   "copy": "Copiar",
   "lyricsBeautiful": "Beautiful (las palabras se iluminan y brillan)",

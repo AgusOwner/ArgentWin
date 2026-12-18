@@ -3035,7 +3035,8 @@ fn music_wave(ui: &mut Ui, widget: &Widget, card: Rect, r: Rect) {
 // ---- Claude ----------------------------------------------------------------
 
 /// Claude Code's tokens: today in large, the last five hours and the week,
-/// and a bar for each of the last seven days.
+/// and a bar for each of the last seven days; below, a row for each window
+/// of the plan's quota while its snapshot is fresh.
 fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
     use norbanner_shell::claude_usage::short;
     let t = *ui.t;
@@ -3069,12 +3070,14 @@ fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs() as i64);
-    let quota = ui
+    let rows = ui
         .state
         .claude_quota
-        .clone()
-        .filter(|quota| widget.style == "limits" && !quota.windows(now).is_empty());
-    if !usage.found && quota.is_none() {
+        .as_ref()
+        .map_or_else(Vec::new, |quota| quota.rows(now));
+    let rows_h = claude_quota(ui, &rows, now, main, r);
+    let r = Rect::new(r.x, r.y, r.w, r.h - rows_h);
+    if !usage.found {
         ui.p.text(
             crate::strings::word("no_claude"),
             Rect::new(r.x, r.y + head, r.w, r.h - head),
@@ -3097,10 +3100,6 @@ fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
         r.w,
         r.h - head - t.spacing.small,
     );
-    if let Some(quota) = quota {
-        claude_limits(ui, &usage, &quota, now, main, body);
-        return;
-    }
     let chart_style = widget.style == "chart";
     let chart_w = if chart_style {
         body.w
@@ -3209,75 +3208,50 @@ fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
     }
 }
 
-/// The plan's limits: today's tokens in large (when there are logs), then a
-/// row for each live window with the percent used, the time to its reset
-/// and a thin bar, and the snapshot's age once it is over an hour old.
-fn claude_limits(
+/// A row for each window of the plan's quota at the bottom of `r`: its
+/// name, the percent used, the time to its reset and a thin bar. Returns
+/// the height they take.
+fn claude_quota(
     ui: &mut Ui,
-    usage: &norbanner_shell::claude_usage::Usage,
-    quota: &norbanner_config::quota::Quota,
+    rows: &[(&str, norbanner_config::quota::Window)],
     now: i64,
     main: Color,
-    body: Rect,
-) {
-    use norbanner_config::quota::short_duration;
-    use norbanner_shell::claude_usage::short;
+    r: Rect,
+) -> f32 {
     let t = *ui.t;
     let p = *ui.pal;
-    let windows = quota.windows(now);
-    let age = now.saturating_sub(quota.saved_at);
-    let stale = quota.is_stale(now);
     let style = TextStyle::new(t.font.small);
     let line_h = t.font.small * 1.5;
-    let row_h = line_h + 3.0 + t.spacing.extra_small;
-    let rows_h = row_h * windows.len() as f32 + if stale { line_h } else { 0.0 };
-    let label_h = t.font.smaller * 1.6;
-    let big = ((body.h - rows_h - label_h) / 1.2).min(36.0);
-    let mut y = body.y;
-    if usage.found && big >= 14.0 {
-        ui.p.text_gradient(
-            &short(usage.today.all()),
-            Rect::new(body.x, y, body.w, big * 1.2),
-            TextStyle::new(big).weight(750.0),
-            main,
-            p.secondary,
-        );
-        ui.p.text(
-            crate::strings::word("tokens_today"),
-            Rect::new(body.x, y + big * 1.2, body.w, t.font.smaller * 1.5),
-            TextStyle::new(t.font.smaller).weight(500.0),
-            p.on_surface_variant,
-        );
-        y += big * 1.2 + label_h;
-    }
-    for (key, window) in windows {
+    let rows_h = (t.spacing.extra_small + line_h + 3.0) * rows.len() as f32;
+    let mut y = r.bottom() - rows_h;
+    for &(key, window) in rows {
+        y += t.spacing.extra_small;
         let label = crate::strings::word(key);
-        let percent = format!("{}%", window.used);
-        let reset = crate::strings::word("resets_in")
-            .replace("{}", &short_duration(window.resets_at - now));
+        let (percent, left) = window.texts(now);
+        let reset = crate::strings::word("resets_in").replace("{}", &left);
         let (lw, _) = ui.p.measure(label, style);
         let (pw, _) = ui.p.measure(&percent, style.weight(650.0));
         let (rw, _) = ui.p.measure(&reset, style);
-        let rw = rw.min(body.w - lw - pw - 24.0).max(0.0);
+        let rw = rw.min(r.w - lw - pw - 24.0).max(0.0);
         ui.p.text(
             label,
-            Rect::new(body.x, y, lw, line_h),
+            Rect::new(r.x, y, lw, line_h),
             style,
             p.on_surface_variant,
         );
         ui.p.text(
             &percent,
-            Rect::new(body.x + lw + 8.0, y, pw, line_h),
+            Rect::new(r.x + lw + 8.0, y, pw, line_h),
             style.weight(650.0),
             p.on_surface,
         );
         ui.p.text(
             &reset,
-            Rect::new(body.right() - rw, y, rw, line_h),
+            Rect::new(r.right() - rw, y, rw, line_h),
             style,
             p.on_surface_variant,
         );
-        let track = Rect::new(body.x, y + line_h, body.w, 3.0);
+        let track = Rect::new(r.x, y + line_h, r.w, 3.0);
         ui.p.rect(track, 1.5, p.on_surface.with_alpha(0.12));
         ui.p.rect(
             Rect::new(
@@ -3289,16 +3263,9 @@ fn claude_limits(
             1.5,
             main,
         );
-        y += row_h;
+        y += line_h + 3.0;
     }
-    if stale {
-        ui.p.text(
-            &crate::strings::word("updated_ago").replace("{}", &short_duration(age)),
-            Rect::new(body.x, y, body.w, line_h),
-            style,
-            p.on_surface_variant,
-        );
-    }
+    rows_h
 }
 
 // ---- calendar ------------------------------------------------------------

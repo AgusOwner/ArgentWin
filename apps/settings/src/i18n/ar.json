@@ -291,7 +291,7 @@
   "desktopWallpaper": "الخلفية خلف سطح المكتب",
   "desktopSampleScreen": "أخذ الألوان من الشاشة",
   "claudeQuota": "حدود خطة Claude Code",
-  "claudeQuotaHint": "يعرض نمط \"Limits\" في أداة Claude استخدام خطتك خلال 5 ساعات وخلال الأسبوع. أضف هذا السطر إلى .claude\\settings.json في مجلد المستخدم: يرسل Claude Code الحدود في كل مرة يحدّث فيها سطر الحالة.",
+  "claudeQuotaHint": "تعرض أداة Claude أيضًا استخدام خطتك خلال 5 ساعات وخلال الأسبوع. أضف هذا السطر إلى .claude\\settings.json في مجلد المستخدم: يرسل Claude Code الحدود في كل مرة يحدّث فيها سطر الحالة.",
   "claudeQuotaChain": "لديك سطر حالة بالفعل؟ ضع هذا قبل أمره",
   "copy": "نسخ",
   "lyricsBeautiful": "Beautiful (تضيء الكلمات وتتوهج)",
