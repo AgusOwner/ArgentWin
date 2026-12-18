@@ -3076,7 +3076,7 @@ fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
         .as_ref()
         .map_or_else(Vec::new, |quota| quota.rows(now));
     let rows_h = claude_quota(ui, &rows, now, main, r);
-    let r = Rect::new(r.x, r.y, r.w, r.h - rows_h);
+    let r = Rect::new(r.x, r.y, r.w, (r.h - rows_h).max(0.0));
     if !usage.found {
         ui.p.text(
             crate::strings::word("no_claude"),
