@@ -12,9 +12,13 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - **Claude Code plan quota in the Claude widget**: the Claude Code widget can also show the use of the 5-hour and weekly windows of your plan, one row per window with a progress bar, the percentage and the time left until it resets. Claude Code feeds it through `norbanner --claude-status` set as its status line; without that data the widget looks as before.
 
+- **Claude Code plan quota in the bar**: a new optional bar item, named Claude Code in Settings, shows the Claude Code icon with the window and its percentage (for example `7d 27%`), with a thin progress line. It hides when there is no recent quota data.
+
 ### Español
 
 - **La cuota del plan de Claude Code en el widget de Claude**: el widget de Claude Code también puede mostrar el uso de las ventanas de 5 horas y semanal de tu plan, una fila por ventana con su barra de progreso, el porcentaje y el tiempo que falta para que se reinicie. Claude Code se lo da mediante `norbanner --claude-status` puesto como su línea de estado; sin esos datos el widget se ve como antes.
+
+- **La cuota del plan de Claude Code en la barra**: un nuevo elemento opcional de la barra, llamado Claude Code en Ajustes, muestra el icono de Claude Code con la ventana y su porcentaje (por ejemplo `7d 27%`), con una línea fina de progreso. Se oculta cuando no hay datos recientes de la cuota.
 
 ## [0.2.7]
 
