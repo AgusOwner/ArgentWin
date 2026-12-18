@@ -4097,6 +4097,16 @@ impl App {
             .any(|e| e.enabled && e.id == "weather")
     }
 
+    /// Whether the bar shows Claude Code's plan quota, so it is kept up to
+    /// date without a desktop widget.
+    fn bar_shows_claude(&self) -> bool {
+        self.config
+            .bar
+            .entries
+            .iter()
+            .any(|e| e.enabled && e.id == "claudeQuota")
+    }
+
     /// Settings found a newer version (and the user installs by hand): it
     /// is remembered as pending, and its bubble comes out unless the user
     /// put it off a moment ago.
@@ -6221,7 +6231,11 @@ impl App {
                     {
                         self.state.claude = Some(usage);
                         self.state.claude_quota = quota;
-                        self.mark_desks_dirty();
+                        if self.bar_shows_claude() {
+                            self.mark_all_dirty();
+                        } else {
+                            self.mark_desks_dirty();
+                        }
                     }
                 }
                 Work::Pinned(pin) => {
@@ -6569,6 +6583,11 @@ impl App {
         // Some changes (a slideshow, Spotlight) may not announce themselves.
         if clock.second.is_multiple_of(10) {
             self.wallpaper_changed(false);
+        }
+        if self.bar_shows_claude()
+            && (self.state.claude.is_none() || clock.second.is_multiple_of(30))
+        {
+            self.request_claude();
         }
         let show_seconds = self.config.bar.clock.show_seconds;
         let minute_changed =

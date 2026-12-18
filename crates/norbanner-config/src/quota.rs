@@ -139,6 +139,14 @@ impl Quota {
             .collect::<Vec<_>>()
             .join(" | ")
     }
+
+    /// The used fraction of each live window, the five hours first.
+    pub fn lines(&self, now: i64) -> Vec<f32> {
+        self.windows(now)
+            .iter()
+            .map(|(_, window)| f32::from(window.used) / 100.0)
+            .collect()
+    }
 }
 
 /// A short span such as `<1m`, `2h 14m` or `3d 4h`.
@@ -473,6 +481,42 @@ mod tests {
             seven_day: None,
         };
         assert_eq!(five_hour.summary(NOW), "5h 42%");
+    }
+
+    #[test]
+    fn the_lines_show_the_five_hours_above_the_week() {
+        let quota = Quota {
+            saved_at: NOW,
+            five_hour: window(42, NOW + 10),
+            seven_day: window(18, NOW + 20),
+        };
+        assert_eq!(quota.lines(NOW), vec![0.42, 0.18]);
+    }
+
+    #[test]
+    fn a_plan_with_only_the_week_shows_one_line() {
+        let quota = Quota {
+            saved_at: NOW,
+            five_hour: None,
+            seven_day: window(100, NOW + 20),
+        };
+        assert_eq!(quota.lines(NOW), vec![1.0]);
+    }
+
+    #[test]
+    fn no_windows_show_no_lines() {
+        assert_eq!(Quota::default().lines(NOW), Vec::<f32>::new());
+    }
+
+    #[test]
+    fn expired_windows_show_no_line() {
+        let quota = Quota {
+            saved_at: NOW - 100,
+            five_hour: window(90, NOW - 1),
+            seven_day: window(0, NOW + 60),
+        };
+        assert_eq!(quota.lines(NOW), vec![0.0]);
+        assert_eq!(quota.lines(NOW + 60), Vec::<f32>::new());
     }
 
     #[test]

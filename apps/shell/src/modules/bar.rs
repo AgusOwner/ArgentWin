@@ -94,6 +94,7 @@ enum Entry {
     ActiveWindow,
     Tray,
     Weather,
+    ClaudeQuota,
     Clock,
     StatusIcons,
     Power,
@@ -108,6 +109,7 @@ fn entry(id: &str) -> Option<Entry> {
         "activeWindow" => Entry::ActiveWindow,
         "tray" => Entry::Tray,
         "weather" => Entry::Weather,
+        "claudeQuota" => Entry::ClaudeQuota,
         "clock" => Entry::Clock,
         "statusIcons" => Entry::StatusIcons,
         "power" => Entry::Power,
@@ -197,6 +199,23 @@ pub fn draw(ui: &mut Ui, bar: Rect, state: &mut BarState, monitor: isize) {
     } else {
         0.0
     };
+    let quota_lines = match &ui.state.claude_quota {
+        Some(quota) if entries.iter().any(|e| matches!(e, Entry::ClaudeQuota)) => quota.lines(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| since.as_secs() as i64),
+        ),
+        _ => Vec::new(),
+    };
+    let quota_len = match quota_lines.len() {
+        0 => 0.0,
+        _ if !vertical => inner * 1.2,
+        lines => {
+            lines as f32 * QUOTA_LINE
+                + (lines - 1) as f32 * t.spacing.extra_small
+                + t.padding.small * 2.0
+        }
+    };
     let spacing = t.spacing.medium;
     let centered = ui.config.bar.centered;
     // Liquid glass: a bar along the whole edge is one long pane, its items
@@ -226,6 +245,7 @@ pub fn draw(ui: &mut Ui, bar: Rect, state: &mut BarState, monitor: isize) {
                 Entry::Workspaces => Some(workspaces_height(ui, fit)),
                 Entry::Tray => Some(if fit.no_tray { 0.0 } else { inner * 0.6 }),
                 Entry::Weather => Some(weather_len),
+                Entry::ClaudeQuota => Some(quota_len),
                 Entry::Clock => Some(clock_height(ui, fit)),
                 Entry::StatusIcons => Some(status_height(ui, along)),
                 Entry::Power => Some(inner),
@@ -388,6 +408,7 @@ pub fn draw(ui: &mut Ui, bar: Rect, state: &mut BarState, monitor: isize) {
                 tray(ui, rect);
             }
             Entry::Weather => super::weather::chip(ui, rect, vertical),
+            Entry::ClaudeQuota => claude_quota(ui, rect, &quota_lines, vertical),
             Entry::Clock => clock(ui, rect, fit, along),
             Entry::StatusIcons => status_icons(ui, rect, state, along),
             Entry::Power => {
@@ -658,6 +679,26 @@ fn music(ui: &mut Ui, rect: Rect, along: Along) {
 }
 
 static EQ_START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+const QUOTA_LINE: f32 = 3.0;
+
+/// Claude Code's plan quota as thin lines, the five hours above the week,
+/// each filled as far as its window is used.
+fn claude_quota(ui: &mut Ui, rect: Rect, lines: &[f32], vertical: bool) {
+    let pal = *ui.pal;
+    let gap = ui.t.spacing.extra_small;
+    let w = if vertical { rect.w * 0.6 } else { rect.w };
+    let top = rect.centered(w, lines.len() as f32 * (QUOTA_LINE + gap) - gap);
+    for (n, &used) in lines.iter().enumerate() {
+        let track = Rect::new(top.x, top.y + n as f32 * (QUOTA_LINE + gap), w, QUOTA_LINE);
+        ui.p.rect(track, QUOTA_LINE / 2.0, pal.on_surface.with_alpha(0.12));
+        ui.p.rect(
+            Rect::new(track.x, track.y, w * used, QUOTA_LINE),
+            QUOTA_LINE / 2.0,
+            pal.primary,
+        );
+    }
+}
 
 /// The logo, on its own (no background): the image set in `bar.logo`, or
 /// Norbanner's. It grows a little under the pointer. Click: the launcher.
