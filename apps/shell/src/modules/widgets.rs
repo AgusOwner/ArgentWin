@@ -3225,8 +3225,8 @@ fn claude_limits(
     let t = *ui.t;
     let p = *ui.pal;
     let windows = quota.windows(now);
-    let age = now - quota.saved_at;
-    let stale = age > 3600;
+    let age = now.saturating_sub(quota.saved_at);
+    let stale = quota.is_stale(now);
     let style = TextStyle::new(t.font.small);
     let line_h = t.font.small * 1.5;
     let row_h = line_h + 3.0 + t.spacing.extra_small;

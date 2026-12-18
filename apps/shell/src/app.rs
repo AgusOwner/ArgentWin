@@ -216,10 +216,11 @@ enum Work {
     Wallpaper(u64, norbanner_shell::icons::IconImage),
     /// The subject of the wallpaper with that number, if it has one.
     Subject(u32, Option<norbanner_shell::subject::Subject>),
-    /// Claude Code's tokens and plan quota, for the Claude widget.
+    /// Claude Code's tokens and plan quota, for the Claude widget; a quota
+    /// that could not be read keeps the last one.
     Claude(
         norbanner_shell::claude_usage::Usage,
-        Option<norbanner_config::quota::Quota>,
+        std::io::Result<Option<norbanner_config::quota::Quota>>,
     ),
     /// A picture of a file on the dashboard's shelf.
     ShelfThumb(PathBuf, Option<IconImage>),
@@ -6198,6 +6199,7 @@ impl App {
                 }
                 Work::WallpaperSet(path, ok) => self.wallpaper_set(&path, ok),
                 Work::Claude(usage, quota) => {
+                    let quota = quota.unwrap_or_else(|_| self.state.claude_quota.clone());
                     if self.state.claude.as_ref() != Some(&usage)
                         || self.state.claude_quota != quota
                     {

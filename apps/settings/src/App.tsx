@@ -536,7 +536,7 @@ export function App() {
     .sort((a, b) => matchScore(b) - matchScore(a))
     .slice(0, 14);
 
-  const claudeStatusLine = `"statusLine": ${JSON.stringify({ type: "command", command: claudeCommand, padding: 0 })}`;
+  const claudeStatusLine = claudeCommand && `"statusLine": ${JSON.stringify({ type: "command", command: claudeCommand, padding: 0 })}`;
 
   const pages: Record<Section, ReactNode> = {
     wallpaper: <>
@@ -830,7 +830,7 @@ export function App() {
         </Row>
         <Row label={t.claudeQuotaChain} stacked>
           <div className="code-copy">
-            <input className="text-input" readOnly value={`${claudeCommand} --tee | `} aria-label={t.claudeQuotaChain} spellCheck={false} />
+            <input className="text-input" readOnly value={claudeCommand && `${claudeCommand} --tee | `} aria-label={t.claudeQuotaChain} spellCheck={false} />
           </div>
         </Row>
       </Card>

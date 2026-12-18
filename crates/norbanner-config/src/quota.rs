@@ -5,14 +5,18 @@
 //! them offline.
 
 use std::{
-    env, fs,
+    env,
+    ffi::OsString,
+    fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 const INPUT_LIMIT: u64 = 1024 * 1024;
+const FILE_LIMIT: u64 = 64 * 1024;
 
 /// One rate-limit window: the percent used and when it resets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,13 +42,7 @@ pub struct Quota {
 
 #[derive(Deserialize)]
 struct StatusLine {
-    rate_limits: Option<RateLimits>,
-}
-
-#[derive(Deserialize)]
-struct RateLimits {
-    five_hour: Option<RawWindow>,
-    seven_day: Option<RawWindow>,
+    rate_limits: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -54,27 +52,43 @@ struct RawWindow {
 }
 
 impl RawWindow {
-    fn window(&self) -> Window {
-        Window {
-            used: self.used_percentage.round().clamp(0.0, 100.0) as u8,
-            resets_at: self.resets_at as i64,
-        }
+    fn window(limits: &Value, key: &str) -> Option<Window> {
+        let raw = Self::deserialize(limits.get(key)?).ok()?;
+        Some(Window {
+            used: raw.used_percentage.round().clamp(0.0, 100.0) as u8,
+            resets_at: raw.resets_at as i64,
+        })
     }
 }
 
-/// Reads `rate_limits` from a status-line JSON, or `None` when it has none.
-pub fn from_status_line(input: &[u8], now: i64) -> Option<Quota> {
-    let limits = serde_json::from_slice::<StatusLine>(input)
+fn rate_limits(input: &[u8]) -> Option<Value> {
+    serde_json::from_slice::<StatusLine>(input)
         .ok()?
-        .rate_limits?;
-    Some(Quota {
+        .rate_limits
+}
+
+fn from_limits(limits: &Value, now: i64) -> Option<Quota> {
+    let five_hour = RawWindow::window(limits, "five_hour");
+    let seven_day = RawWindow::window(limits, "seven_day");
+    (five_hour.is_some() || seven_day.is_some()).then_some(Quota {
         saved_at: now,
-        five_hour: limits.five_hour.as_ref().map(RawWindow::window),
-        seven_day: limits.seven_day.as_ref().map(RawWindow::window),
+        five_hour,
+        seven_day,
     })
 }
 
+/// Reads `rate_limits` from a status-line JSON, or `None` when it has no
+/// readable window.
+pub fn from_status_line(input: &[u8], now: i64) -> Option<Quota> {
+    from_limits(&rate_limits(input)?, now)
+}
+
 impl Quota {
+    /// Whether the snapshot was taken more than an hour before `now`.
+    pub fn is_stale(&self, now: i64) -> bool {
+        now.saturating_sub(self.saved_at) > 3600
+    }
+
     /// The windows that have not reset yet, keyed `last_5h` and `week`.
     pub fn windows(&self, now: i64) -> Vec<(&'static str, Window)> {
         [("last_5h", self.five_hour), ("week", self.seven_day)]
@@ -112,22 +126,31 @@ pub fn short_duration(secs: i64) -> String {
 
 /// Where the snapshot lives, `claude-quota.json` in the data folder.
 pub fn default_path() -> PathBuf {
-    env::var_os("LOCALAPPDATA")
-        .map_or_else(env::temp_dir, PathBuf::from)
+    path_in(env::var_os("LOCALAPPDATA"))
+}
+
+fn path_in(data: Option<OsString>) -> PathBuf {
+    data.map_or_else(env::temp_dir, PathBuf::from)
         .join("Norbanner")
         .join("claude-quota.json")
 }
 
-/// Loads a snapshot, clamping the percents; `None` when missing or broken.
-pub fn load(path: &Path) -> Option<Quota> {
-    let mut quota: Quota = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+/// Loads a snapshot, clamping the percents; `Ok(None)` when there is no file.
+pub fn load(path: &Path) -> io::Result<Option<Quota>> {
+    let file = match fs::File::open(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        file => file?,
+    };
+    let mut bytes = Vec::new();
+    file.take(FILE_LIMIT).read_to_end(&mut bytes)?;
+    let mut quota: Quota = serde_json::from_slice(&bytes)?;
     for window in [&mut quota.five_hour, &mut quota.seven_day]
         .into_iter()
         .flatten()
     {
         window.used = window.used.min(100);
     }
-    Some(quota)
+    Ok(Some(quota))
 }
 
 /// Saves a snapshot through a temporary file and a rename.
@@ -135,10 +158,17 @@ pub fn save(path: &Path, quota: &Quota) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
+    let json = serde_json::to_vec(quota)?;
     let mut temp = path.as_os_str().to_owned();
     temp.push(format!(".{}.tmp", std::process::id()));
     let temp = PathBuf::from(temp);
-    let saved = fs::write(&temp, serde_json::to_vec(quota)?).and_then(|()| fs::rename(&temp, path));
+    let _ = fs::remove_file(&temp);
+    let saved = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)
+        .and_then(|mut file| file.write_all(&json))
+        .and_then(|()| fs::rename(&temp, path));
     if saved.is_err() {
         let _ = fs::remove_file(&temp);
     }
@@ -146,7 +176,9 @@ pub fn save(path: &Path, quota: &Quota) -> io::Result<()> {
 }
 
 /// Reads the status-line input, prints the summary or the input itself with
-/// `tee`, then saves the snapshot when the input has `rate_limits`.
+/// `tee`, then saves the snapshot when `rate_limits` has a readable window.
+/// `rate_limits` without one is an `InvalidData` error that keeps the old
+/// snapshot.
 pub fn capture(
     mut input: impl Read,
     output: &mut impl Write,
@@ -155,8 +187,14 @@ pub fn capture(
     now: i64,
 ) -> io::Result<()> {
     let mut bytes = Vec::new();
-    input.by_ref().take(INPUT_LIMIT).read_to_end(&mut bytes)?;
-    let quota = from_status_line(&bytes, now);
+    if let Err(error) = input.by_ref().take(INPUT_LIMIT).read_to_end(&mut bytes) {
+        if tee {
+            let _ = output.write_all(&bytes).and_then(|()| output.flush());
+        }
+        return Err(error);
+    }
+    let limits = rate_limits(&bytes);
+    let quota = limits.as_ref().and_then(|limits| from_limits(limits, now));
     let printed = if tee {
         output
             .write_all(&bytes)
@@ -168,13 +206,21 @@ pub fn capture(
         }
     }
     .and_then(|()| output.flush());
-    if let Some(quota) = quota {
-        save(path, &quota)?;
+    match quota {
+        Some(quota) => save(path, &quota)?,
+        None if limits.is_some() => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "rate_limits has no readable window",
+            ));
+        }
+        None => {}
     }
     printed
 }
 
-/// The `statusLine` command for an executable, with forward slashes.
+/// The `statusLine` command for an executable, with forward slashes, in
+/// single quotes when the shell would expand the path.
 pub fn status_command(exe: &Path) -> String {
     let exe = exe.to_string_lossy().replace('\\', "/");
     if exe
@@ -182,6 +228,8 @@ pub fn status_command(exe: &Path) -> String {
         .all(|c| c.is_ascii_alphanumeric() || "/:._-".contains(c))
     {
         format!("{exe} --claude-status")
+    } else if exe.contains(['$', '`', '"']) {
+        format!("'{}' --claude-status", exe.replace('\'', r"'\''"))
     } else {
         format!("\"{exe}\" --claude-status")
     }
@@ -208,8 +256,43 @@ mod tests {
         ))
     }
 
+    fn temp_folder(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("norbanner-quota-{}-{name}", std::process::id()))
+    }
+
+    fn names(folder: &Path) -> io::Result<Vec<String>> {
+        fs::read_dir(folder)?
+            .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+            .collect()
+    }
+
     fn window(used: u8, resets_at: i64) -> Option<Window> {
         Some(Window { used, resets_at })
+    }
+
+    fn week(used_percentage: &str, resets_at: &str) -> Option<Window> {
+        let json = format!(
+            r#"{{"rate_limits":{{"seven_day":{{"used_percentage":{used_percentage},"resets_at":{resets_at}}}}}}}"#
+        );
+        from_status_line(json.as_bytes(), NOW)?.seven_day
+    }
+
+    struct Broken;
+
+    impl Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::other("broken"))
+        }
+    }
+
+    impl Write for Broken {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("broken"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
     #[test]
@@ -231,8 +314,42 @@ mod tests {
     }
 
     #[test]
+    fn a_bad_window_is_dropped_and_the_other_is_kept() -> Test {
+        for five_hour in [
+            "null",
+            r#""5h""#,
+            r#"{"used_percentage":"42","resets_at":1008400}"#,
+            r#"{"used_percentage":null,"resets_at":1008400}"#,
+            r#"{"used_percentage":42}"#,
+            r#"{"resets_at":1008400}"#,
+        ] {
+            let json = format!(
+                r#"{{"rate_limits":{{"five_hour":{five_hour},"seven_day":{{"used_percentage":18,"resets_at":1259200}}}}}}"#
+            );
+            let quota = from_status_line(json.as_bytes(), NOW).ok_or(five_hour)?;
+            assert_eq!(quota.five_hour, None, "{five_hour}");
+            assert_eq!(quota.seven_day, window(18, 1_259_200), "{five_hour}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn rate_limits_without_a_usable_window_give_nothing() {
+        for limits in [
+            "{}",
+            r#"{"five_hour":null,"seven_day":null}"#,
+            r#"{"seven_day":{"used_percentage":"42","resets_at":1259200}}"#,
+            r#""limits""#,
+        ] {
+            let json = format!(r#"{{"rate_limits":{limits}}}"#);
+            assert_eq!(from_status_line(json.as_bytes(), NOW), None, "{limits}");
+        }
+    }
+
+    #[test]
     fn a_status_line_without_rate_limits_gives_nothing() {
         assert_eq!(from_status_line(br#"{"model":{"id":"x"}}"#, NOW), None);
+        assert_eq!(from_status_line(br#"{"rate_limits":null}"#, NOW), None);
     }
 
     #[test]
@@ -253,7 +370,21 @@ mod tests {
         let rounded = FULL.replace("18,", "41.6,");
         let quota = from_status_line(rounded.as_bytes(), NOW).ok_or("no quota")?;
         assert_eq!(quota.seven_day.map(|w| w.used), Some(42));
+        assert_eq!(week("0.5", "1259200").map(|w| w.used), Some(1));
+        assert_eq!(week("99.5", "1259200").map(|w| w.used), Some(100));
         Ok(())
+    }
+
+    #[test]
+    fn reset_times_drop_their_fraction_and_saturate() {
+        assert_eq!(week("1", "1008400.9"), window(1, 1_008_400));
+        assert_eq!(week("1", "1e30"), window(1, i64::MAX));
+        let negative = Quota {
+            seven_day: week("1", "-5"),
+            ..Quota::default()
+        };
+        assert!(negative.seven_day.is_some());
+        assert_eq!(negative.windows(NOW), Vec::new());
     }
 
     #[test]
@@ -306,6 +437,12 @@ mod tests {
         };
         assert_eq!(quota.summary(NOW), "7d 18%");
         assert_eq!(Quota::default().summary(NOW), "");
+        let five_hour = Quota {
+            saved_at: NOW,
+            five_hour: window(42, NOW + 10),
+            seven_day: None,
+        };
+        assert_eq!(five_hour.summary(NOW), "5h 42%");
     }
 
     #[test]
@@ -314,6 +451,10 @@ mod tests {
         assert_eq!(short_duration(59), "<1m");
         assert_eq!(short_duration(-5), "<1m");
         assert_eq!(short_duration(60), "1m");
+        assert_eq!(short_duration(3599), "59m");
+        assert_eq!(short_duration(3600), "1h 0m");
+        assert_eq!(short_duration(86_399), "23h 59m");
+        assert_eq!(short_duration(86_400), "1d 0h");
         assert_eq!(short_duration(2 * 3600 + 14 * 60 + 30), "2h 14m");
         assert_eq!(short_duration(3 * 86400 + 4 * 3600 + 59 * 60), "3d 4h");
     }
@@ -329,7 +470,7 @@ mod tests {
         save(&path, &quota)?;
         let loaded = load(&path);
         fs::remove_file(&path)?;
-        assert_eq!(loaded, Some(quota));
+        assert_eq!(loaded?, Some(quota));
         Ok(())
     }
 
@@ -350,18 +491,69 @@ mod tests {
         save(&path, &new)?;
         let loaded = load(&path);
         fs::remove_file(&path)?;
-        assert_eq!(loaded, Some(new));
+        assert_eq!(loaded?, Some(new));
         Ok(())
     }
 
     #[test]
-    fn loading_a_missing_or_broken_file_gives_nothing() -> Test {
-        assert_eq!(load(&temp_file("missing")), None);
+    fn saving_creates_missing_folders_and_leaves_no_temporary_file() -> Test {
+        let folder = temp_folder("nested");
+        let path = folder.join("Norbanner").join("claude-quota.json");
+        save(&path, &Quota::default())?;
+        let names = names(&folder.join("Norbanner"));
+        fs::remove_dir_all(&folder)?;
+        assert_eq!(names?, ["claude-quota.json"]);
+        Ok(())
+    }
+
+    #[test]
+    fn saving_replaces_a_stale_temporary_file() -> Test {
+        let folder = temp_folder("stale");
+        let path = folder.join("claude-quota.json");
+        fs::create_dir_all(&folder)?;
+        fs::write(
+            folder.join(format!("claude-quota.json.{}.tmp", std::process::id())),
+            "stale",
+        )?;
+        let saved = save(&path, &Quota::default());
+        let names = names(&folder);
+        fs::remove_dir_all(&folder)?;
+        saved?;
+        assert_eq!(names?, ["claude-quota.json"]);
+        Ok(())
+    }
+
+    #[test]
+    fn saving_over_a_folder_fails_and_leaves_no_temporary_file() -> Test {
+        let folder = temp_folder("over-folder");
+        let path = folder.join("claude-quota.json");
+        fs::create_dir_all(&path)?;
+        let saved = save(&path, &Quota::default());
+        let names = names(&folder);
+        fs::remove_dir_all(&folder)?;
+        assert!(saved.is_err());
+        assert_eq!(names?, ["claude-quota.json"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_missing_file_loads_as_nothing_and_a_broken_one_as_an_error() -> Test {
+        assert_eq!(load(&temp_file("missing"))?, None);
         let path = temp_file("broken");
         fs::write(&path, "not json")?;
         let loaded = load(&path);
         fs::remove_file(&path)?;
-        assert_eq!(loaded, None);
+        assert!(loaded.is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_over_64_kib_is_not_read_whole() -> Test {
+        let path = temp_file("huge");
+        fs::write(&path, " ".repeat(64 * 1024) + r#"{"savedAt":1}"#)?;
+        let loaded = load(&path);
+        fs::remove_file(&path)?;
+        assert!(loaded.is_err());
         Ok(())
     }
 
@@ -374,7 +566,7 @@ mod tests {
         )?;
         let loaded = load(&path);
         fs::remove_file(&path)?;
-        assert_eq!(loaded.and_then(|q| q.five_hour).map(|w| w.used), Some(100));
+        assert_eq!(loaded?.and_then(|q| q.five_hour).map(|w| w.used), Some(100));
         Ok(())
     }
 
@@ -386,7 +578,7 @@ mod tests {
         let saved = load(&path);
         fs::remove_file(&path)?;
         assert_eq!(output, FULL.as_bytes());
-        assert!(saved.is_some());
+        assert!(saved?.is_some());
         Ok(())
     }
 
@@ -398,7 +590,7 @@ mod tests {
         let saved = load(&path);
         fs::remove_file(&path)?;
         assert_eq!(String::from_utf8(output)?, "5h 42% | 7d 18%\n");
-        assert_eq!(saved, from_status_line(FULL.as_bytes(), NOW));
+        assert_eq!(saved?, from_status_line(FULL.as_bytes(), NOW));
         Ok(())
     }
 
@@ -421,13 +613,97 @@ mod tests {
         )?;
         let loaded = load(&path);
         fs::remove_file(&path)?;
-        assert_eq!(loaded, Some(old));
+        assert_eq!(loaded?, Some(old));
         assert!(output.is_empty());
         Ok(())
     }
 
     #[test]
-    fn input_over_one_mebibyte_is_cut() {
+    fn capture_reports_rate_limits_it_cannot_read_and_keeps_the_old_snapshot() -> Test {
+        let path = temp_file("unreadable");
+        let old = Quota {
+            saved_at: 1,
+            five_hour: window(5, NOW + 10),
+            seven_day: None,
+        };
+        save(&path, &old)?;
+        for input in [
+            r#"{"rate_limits":{}}"#,
+            r#"{"rate_limits":{"five_hour":null,"seven_day":null}}"#,
+            r#"{"rate_limits":{"five_hour":{"used_percentage":"42","resets_at":1008400}}}"#,
+        ] {
+            let mut output = Vec::new();
+            let result = capture(input.as_bytes(), &mut output, true, &path, NOW);
+            assert_eq!(
+                result.map_err(|error| error.kind()),
+                Err(io::ErrorKind::InvalidData),
+                "{input}"
+            );
+            assert_eq!(output, input.as_bytes());
+        }
+        let loaded = load(&path);
+        fs::remove_file(&path)?;
+        assert_eq!(loaded?, Some(old));
+        Ok(())
+    }
+
+    #[test]
+    fn capture_saves_windows_that_already_reset_but_prints_nothing() -> Test {
+        let path = temp_file("expired");
+        let input = r#"{"rate_limits":{
+            "five_hour":{"used_percentage":50,"resets_at":999000},
+            "seven_day":{"used_percentage":20,"resets_at":1000000}}}"#;
+        let mut output = Vec::new();
+        capture(input.as_bytes(), &mut output, false, &path, NOW)?;
+        let saved = load(&path)?.ok_or("not saved")?;
+        fs::remove_file(&path)?;
+        assert!(output.is_empty());
+        assert_eq!(saved.five_hour, window(50, 999_000));
+        assert_eq!(saved.seven_day, window(20, NOW));
+        assert_eq!(saved.summary(NOW), "");
+        Ok(())
+    }
+
+    #[test]
+    fn capture_with_tee_passes_on_what_it_read_before_the_input_broke() -> Test {
+        let path = temp_file("broken-input");
+        let mut output = Vec::new();
+        let result = capture(FULL.as_bytes().chain(Broken), &mut output, true, &path, NOW);
+        let saved = load(&path);
+        let _ = fs::remove_file(&path);
+        assert!(result.is_err());
+        assert_eq!(output, FULL.as_bytes());
+        assert_eq!(saved?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn capture_with_tee_still_saves_when_the_output_is_broken() -> Test {
+        let path = temp_file("broken-output");
+        let result = capture(FULL.as_bytes(), &mut Broken, true, &path, NOW);
+        let saved = load(&path);
+        fs::remove_file(&path)?;
+        assert!(result.is_err());
+        assert_eq!(saved?, from_status_line(FULL.as_bytes(), NOW));
+        Ok(())
+    }
+
+    #[test]
+    fn capture_with_tee_passes_a_big_input_through_whole() -> Test {
+        let path = temp_file("big-tee");
+        let mut input = vec![b' '; 5 * 512 * 1024];
+        input.extend_from_slice(FULL.as_bytes());
+        let mut output = Vec::new();
+        capture(&input[..], &mut output, true, &path, NOW)?;
+        let saved = load(&path);
+        let _ = fs::remove_file(&path);
+        assert!(output == input);
+        assert_eq!(saved?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn input_over_one_mebibyte_is_cut() -> Test {
         let path = temp_file("big");
         let mut input = vec![b' '; 2 * 1024 * 1024];
         input.extend_from_slice(FULL.as_bytes());
@@ -436,7 +712,8 @@ mod tests {
         let saved = load(&path);
         let _ = fs::remove_file(&path);
         assert!(result.is_ok());
-        assert_eq!(saved, None);
+        assert_eq!(saved?, None);
+        Ok(())
     }
 
     #[test]
@@ -449,7 +726,7 @@ mod tests {
     }
 
     #[test]
-    fn the_command_quotes_only_paths_with_spaces() {
+    fn the_command_double_quotes_paths_with_spaces() {
         let exe = Path::new(r"C:\Program Files\Norbanner\norbanner.exe");
         assert_eq!(
             status_command(exe),
@@ -458,7 +735,51 @@ mod tests {
     }
 
     #[test]
+    fn the_command_single_quotes_paths_the_shell_would_expand() {
+        assert_eq!(
+            status_command(Path::new(r"C:\Users\a$b\it's\norbanner.exe")),
+            r"'C:/Users/a$b/it'\''s/norbanner.exe' --claude-status"
+        );
+        assert_eq!(
+            status_command(Path::new("/opt/a`b/norbanner")),
+            "'/opt/a`b/norbanner' --claude-status"
+        );
+        assert_eq!(
+            status_command(Path::new(r#"/opt/a"b/norbanner"#)),
+            r#"'/opt/a"b/norbanner' --claude-status"#
+        );
+    }
+
+    #[test]
     fn the_snapshot_lives_in_the_norbanner_folder() {
         assert!(default_path().ends_with(Path::new("Norbanner").join("claude-quota.json")));
+    }
+
+    #[test]
+    fn the_snapshot_lives_in_the_data_folder_or_else_the_temp_folder() {
+        let data = std::env::temp_dir().join("data");
+        assert_eq!(
+            path_in(Some(data.clone().into_os_string())),
+            data.join("Norbanner").join("claude-quota.json")
+        );
+        assert_eq!(
+            path_in(None),
+            std::env::temp_dir()
+                .join("Norbanner")
+                .join("claude-quota.json")
+        );
+    }
+
+    #[test]
+    fn a_snapshot_goes_stale_after_an_hour() {
+        let saved = |saved_at| Quota {
+            saved_at,
+            ..Quota::default()
+        };
+        assert!(!saved(NOW - 3600).is_stale(NOW));
+        assert!(saved(NOW - 3601).is_stale(NOW));
+        assert!(!saved(NOW + 60).is_stale(NOW));
+        assert!(saved(i64::MIN).is_stale(NOW));
+        assert!(!saved(i64::MAX).is_stale(i64::MIN));
     }
 }
