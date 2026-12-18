@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **Card opacity works with a wallpaper**: with transparency on, the Card opacity setting under Transparency now applies to the cards, low values included. With transparency off and liquid glass, nothing changes.
+
+### Español
+
+- **La opacidad de las tarjetas funciona con un fondo de pantalla**: con la transparencia activada, la opción «Opacidad de las tarjetas» en «Transparencia» ya se aplica a las tarjetas, también con valores bajos. Con la transparencia desactivada y con el cristal líquido no cambia nada.
+
 ## [0.2.7]
 
 ### English
