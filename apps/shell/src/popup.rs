@@ -153,6 +153,8 @@ pub struct Look {
     pub palette: Palette,
     /// The liquid glass theme's tint and colour, while it is on.
     pub glass: Option<(f32, norbanner_theme::Color)>,
+    /// The rounding scale every corner's radius is multiplied by.
+    pub rounding: f32,
 }
 
 /// Shows `items` at the screen point (`x`, `y`) and waits: the chosen
@@ -361,6 +363,7 @@ fn draw(gpu: &Gpu, look: Look, level: &mut Level) {
     level.dirty = false;
     let s = level.scale;
     let pal = look.palette;
+    let radius = RADIUS * look.rounding;
     let margin = SHADOW;
     let card = Rect::new(
         margin,
@@ -386,13 +389,13 @@ fn draw(gpu: &Gpu, look: Look, level: &mut Level) {
         p.glass = glass;
         p.faded(ease, |p| {
             let card = Rect::new(card.x, card.y + shift, card.w, card.h);
-            if !p.lens(card, RADIUS) {
-                p.glow(card, RADIUS, pal.shadow.with_alpha(0.55), SHADOW * 0.9);
-                p.rect(card, RADIUS, pal.surface_container.fade(0.98));
+            if !p.lens(card, radius) {
+                p.glow(card, radius, pal.shadow.with_alpha(0.55), SHADOW * 0.9);
+                p.rect(card, radius, pal.surface_container.fade(0.98));
                 // A hairline edge, lighter at the top: depth on dark themes.
                 p.rect_vgradient(
                     card,
-                    RADIUS,
+                    radius,
                     pal.on_surface.with_alpha(0.07),
                     pal.on_surface.with_alpha(0.0),
                 );
@@ -411,7 +414,7 @@ fn draw(gpu: &Gpu, look: Look, level: &mut Level) {
                 let row = Rect::new(card.x + PAD, y, card.w - PAD * 2.0, ROW);
                 let hovered = hover == Some(i) && !item.disabled;
                 if hovered {
-                    p.rect(row, 9.0, pal.primary.with_alpha(0.16));
+                    p.rect(row, 9.0 * look.rounding, pal.primary.with_alpha(0.16));
                 }
                 let ink = if item.disabled {
                     pal.on_surface.with_alpha(0.38)

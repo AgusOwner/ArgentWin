@@ -107,6 +107,7 @@ pub fn draw(
     view: DeskView,
 ) {
     let p = *ui.pal;
+    let rounding = ui.config.appearance.rounding.scale;
     // On the side away from the widget.
     let x = if at.center().0 > area.center().0 {
         area.x + 16.0
@@ -125,9 +126,14 @@ pub fn draw(
 
     let height = (head + content + PAD).min(area.h);
     let panel = Rect::new(x, area.y, WIDTH, height);
-    ui.p.glow(panel, 22.0, Color::rgba(0.0, 0.0, 0.0, 0.4), 16.0);
-    liquid_glass(ui, panel, 22.0, bounds);
-    ui.p.rect(panel, 22.0, p.surface_container.fade(0.86));
+    ui.p.glow(
+        panel,
+        22.0 * rounding,
+        Color::rgba(0.0, 0.0, 0.0, 0.4),
+        16.0,
+    );
+    liquid_glass(ui, panel, 22.0 * rounding, bounds);
+    ui.p.rect(panel, 22.0 * rounding, p.surface_container.fade(0.86));
     // A press on the panel keeps the widget chosen.
     ui.click(panel, Action::Desk(Desk::Select(Some(index))));
     title(ui, panel, widget);
@@ -357,14 +363,15 @@ fn select(
     view: DeskView,
 ) -> Rect {
     let p = *ui.pal;
+    let rounding = ui.config.appearance.rounding.scale;
     label(ui, x, y, name);
     let r = Rect::new(x + NAMES, y, INNER - NAMES, ROW);
     let all = choices(list, index, widget);
     let at = all.iter().position(|(_, chosen, ..)| *chosen);
     let open = view.list == Some(list);
-    ui.p.rect(r, 10.0, p.on_surface.with_alpha(0.09));
+    ui.p.rect(r, 10.0 * rounding, p.on_surface.with_alpha(0.09));
     if open {
-        ui.p.outline(r, 10.0, 1.4, p.primary);
+        ui.p.outline(r, 10.0 * rounding, 1.4, p.primary);
     }
     let action = if open {
         Desk::CloseList
@@ -372,7 +379,7 @@ fn select(
         // Opened with the chosen one in sight.
         Desk::OpenList(list, ((at.unwrap_or(0) as f32 - 3.0) * ITEM) as i32)
     };
-    ui.button(r, 10.0, p.on_surface, Action::Desk(action));
+    ui.button(r, 10.0 * rounding, p.on_surface, Action::Desk(action));
     let (shown, face) = at.map_or(("—", ""), |i| (all[i].0.as_str(), all[i].3.as_str()));
     ui.p.text(
         shown,
@@ -394,6 +401,7 @@ fn chevron(ui: &mut Ui, cx: f32, cy: f32, up: bool) {
 /// A named on/off switch.
 fn switch(ui: &mut Ui, x: f32, y: f32, name: &str, on: bool, action: Action) {
     let p = *ui.pal;
+    let rounding = ui.config.appearance.rounding.scale;
     ui.p.text(
         name,
         Rect::new(x, y, INNER - 52.0, ROW),
@@ -411,21 +419,22 @@ fn switch(ui: &mut Ui, x: f32, y: f32, name: &str, on: bool, action: Action) {
     ui.p.circle(cx, r.y + 12.0, if on { 8.5 } else { 7.0 }, knob);
     // The whole row answers.
     let row = Rect::new(x - 6.0, y, INNER + 12.0, ROW);
-    ui.button(row, 10.0, p.on_surface, action);
+    ui.button(row, 10.0 * rounding, p.on_surface, action);
 }
 
 /// A few short choices side by side in one track.
 fn segments(ui: &mut Ui, r: Rect, items: [(String, bool, Action); 5]) {
     let p = *ui.pal;
-    ui.p.rect(r, 10.0, p.on_surface.with_alpha(0.09));
+    let rounding = ui.config.appearance.rounding.scale;
+    ui.p.rect(r, 10.0 * rounding, p.on_surface.with_alpha(0.09));
     let w = r.w / items.len() as f32;
     for (n, (name, chosen, action)) in items.into_iter().enumerate() {
         let cell = Rect::new(r.x + n as f32 * w, r.y, w, r.h);
         let fg = if chosen { p.on_primary } else { p.on_surface };
         if chosen {
-            ui.p.rect(cell.inset(2.0), 8.0, p.primary);
+            ui.p.rect(cell.inset(2.0), 8.0 * rounding, p.primary);
         }
-        ui.button(cell, 10.0, fg, action);
+        ui.button(cell, 10.0 * rounding, fg, action);
         let style = TextStyle::new(11.5).weight(600.0).center();
         ui.p.text(&name, cell, style, fg);
     }
@@ -433,13 +442,14 @@ fn segments(ui: &mut Ui, r: Rect, items: [(String, bool, Action); 5]) {
 
 fn chip(ui: &mut Ui, r: Rect, name: &str, chosen: bool, action: Action) {
     let p = *ui.pal;
+    let rounding = ui.config.appearance.rounding.scale;
     let (bg, fg) = if chosen {
         (p.primary, p.on_primary)
     } else {
         (p.on_surface.with_alpha(0.09), p.on_surface)
     };
-    ui.p.rect(r, 10.0, bg);
-    ui.button(r, 10.0, fg, action);
+    ui.p.rect(r, 10.0 * rounding, bg);
+    ui.button(r, 10.0 * rounding, fg, action);
     let style = TextStyle::new(12.0).weight(600.0).center();
     ui.p.text(name, r, style, fg);
 }
@@ -447,6 +457,7 @@ fn chip(ui: &mut Ui, r: Rect, name: &str, chosen: bool, action: Action) {
 /// The designed size again, and removing the widget. Returns the y below.
 fn ends(ui: &mut Ui, x: f32, y: f32, index: usize) -> f32 {
     let p = *ui.pal;
+    let rounding = ui.config.appearance.rounding.scale;
     let style = TextStyle::new(12.0).weight(600.0);
     let remove = text().desk_remove;
     let remove_w = ui.p.measure(remove, style).0 + 24.0;
@@ -454,8 +465,13 @@ fn ends(ui: &mut Ui, x: f32, y: f32, index: usize) -> f32 {
     let action = Action::Desk(Desk::ResetSize(index));
     chip(ui, size, word("reset_size"), false, action);
     let r = Rect::new(x + INNER - remove_w, y, remove_w, 30.0);
-    ui.p.rect(r, 10.0, p.error.with_alpha(0.9));
-    ui.button(r, 10.0, p.on_error, Action::Desk(Desk::Remove(index)));
+    ui.p.rect(r, 10.0 * rounding, p.error.with_alpha(0.9));
+    ui.button(
+        r,
+        10.0 * rounding,
+        p.on_error,
+        Action::Desk(Desk::Remove(index)),
+    );
     ui.p.text(remove, r, style.center(), p.on_error);
     y + 30.0
 }
@@ -653,6 +669,7 @@ fn popup(
     view: DeskView,
 ) {
     let p = *ui.pal;
+    let rounding = ui.config.appearance.rounding.scale;
     let all = choices(list, index, widget);
     let content = all.len() as f32 * ITEM;
     let edge = 6.0;
@@ -668,10 +685,10 @@ fn popup(
         select.y - 4.0 - h
     };
     let r = Rect::new(select.x, y, select.w, h);
-    ui.p.glow(r, 14.0, Color::rgba(0.0, 0.0, 0.0, 0.5), 14.0);
-    liquid_glass(ui, r, 14.0, bounds);
-    ui.p.rect(r, 14.0, p.surface_container_high.fade(0.96));
-    ui.p.outline(r, 14.0, 1.0, p.on_surface.with_alpha(0.12));
+    ui.p.glow(r, 14.0 * rounding, Color::rgba(0.0, 0.0, 0.0, 0.5), 14.0);
+    liquid_glass(ui, r, 14.0 * rounding, bounds);
+    ui.p.rect(r, 14.0 * rounding, p.surface_container_high.fade(0.96));
+    ui.p.outline(r, 14.0 * rounding, 1.0, p.on_surface.with_alpha(0.12));
     // Between two choices nothing happens, and nothing under it answers.
     ui.click(r, Action::Desk(Desk::ScrollList(0)));
     let window = Rect::new(r.x, r.y + edge, r.w, r.h - edge * 2.0);
@@ -696,9 +713,9 @@ fn popup(
         };
         let fg = if chosen { p.on_primary } else { p.on_surface };
         if chosen {
-            ui.p.rect(row, 9.0, p.primary);
+            ui.p.rect(row, 9.0 * rounding, p.primary);
         }
-        ui.state_layer(hit.rect, 9.0, fg);
+        ui.state_layer(hit.rect, 9.0 * rounding, fg);
         ui.hits.push(hit);
         ui.p.text(
             &name,

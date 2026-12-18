@@ -3067,6 +3067,7 @@ impl App {
             palette: self.theme.palette,
             glass: crate::ui::glass(&self.config, &self.theme.palette)
                 .map(|(_, c)| (self.config.theme.glass_tint, c)),
+            rounding: self.config.appearance.rounding.scale,
         }
     }
 
