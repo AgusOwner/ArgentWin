@@ -22,6 +22,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub mod quota;
+
 pub const CURRENT_VERSION: u32 = 4;
 
 #[derive(Debug, Error)]
