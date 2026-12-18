@@ -951,13 +951,14 @@ export function App() {
           <div className="dashboard-sections">
             {([
               ["dashboard", t.dashboard], ["media", t.dashboardMedia], ["performance", t.dashboardPerformance],
-              ["weather", t.dashboardWeather], ["workspaces", t.dashboardWorkspaces], ["terminal", t.dashboardTerminal],
-            ] as const).map(([id, label]) => {
+              ["weather", t.dashboardWeather],
+            ] as const).map(([id, label], _, sections) => {
               const enabledSections = config.dashboard.sections ?? ["dashboard", "media", "performance", "weather", "workspaces"];
               const enabled = enabledSections.includes(id);
+              const shown = sections.filter(([section]) => enabledSections.includes(section)).length;
               return <Row key={id} label={label}>
                 <Toggle label={label} checked={enabled}
-                  disabled={enabled && enabledSections.length <= 1}
+                  disabled={enabled && shown <= 1}
                   onChange={(next) => change({ dashboard: { sections: next
                     ? [...enabledSections, id]
                     : enabledSections.filter((section) => section !== id) } })} />
