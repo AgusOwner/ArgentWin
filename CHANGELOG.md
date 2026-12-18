@@ -6,6 +6,20 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.2.9]
+
+### English
+
+- **A realistic drip**: the music widget's drip style is now a card of dark liquid glass with the song's cover inside. Its drips have relief, reflections and a thin neck; they stretch, let go of a drop and spring back. The liquid takes the cover's colour, or the one you choose.
+- **New controls on it**: a ring of light around play, a glowing progress bar, and shuffle and repeat when the player allows them.
+- **One sheet of glass**: with liquid glass, the bar and the frame take the colour of the panel that is open, so there is no change of colour where they meet. With everything closed the bar is clear again.
+
+### Español
+
+- **Un goteo realista**: el estilo de goteo del widget de música ahora es una tarjeta de cristal líquido oscuro con la portada de la canción dentro. Sus gotas tienen relieve, reflejos y un cuello fino; se estiran, sueltan una gota y rebotan. El líquido toma el color de la portada, o el que elijas.
+- **Controles nuevos en él**: un anillo de luz en el botón de reproducir, una barra de progreso con brillo, y aleatorio y repetir cuando el reproductor lo permite.
+- **Un solo cristal**: con el cristal líquido, la barra y el marco toman el color del panel que está abierto, así que ya no hay un cambio de color donde se unen. Con todo cerrado, la barra vuelve a ser transparente.
+
 ## [0.2.8]
 
 ### English
