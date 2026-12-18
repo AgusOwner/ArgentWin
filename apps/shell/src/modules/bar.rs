@@ -210,8 +210,11 @@ pub fn draw(ui: &mut Ui, bar: Rect, state: &mut BarState, monitor: isize) {
     let quota_widths: Vec<f32> = quota
         .iter()
         .map(|(name, percent, _)| {
-            ui.p.measure(&format!("{name} {percent}"), quota_style(&t))
-                .0
+            if vertical {
+                0.0
+            } else {
+                ui.p.measure(&quota_label(name, percent), quota_style(&t)).0
+            }
         })
         .collect();
     let quota_len = quota_length(&t, vertical, &quota_widths);
@@ -690,6 +693,10 @@ fn quota_text_line(t: &crate::tokens::Tokens) -> f32 {
     t.font.small * 1.3
 }
 
+fn quota_label(name: &str, percent: &str) -> String {
+    format!("{name} {percent}")
+}
+
 fn quota_items(t: &crate::tokens::Tokens, vertical: bool, widths: &[f32]) -> Vec<Item> {
     let stacked = quota_text_line(t) * 2.0 + QUOTA_LINE;
     std::iter::once(t.icon.small)
@@ -748,7 +755,7 @@ fn claude_quota(
                 (percent.clone(), pal.on_surface),
             ]
         } else {
-            vec![(format!("{name} {percent}"), pal.on_surface)]
+            vec![(quota_label(name, percent), pal.on_surface)]
         };
         let below = line * words.len() as f32;
         let top = cell.center().1 - (below + QUOTA_LINE) / 2.0;
@@ -1821,6 +1828,12 @@ mod tests {
 
     fn close(a: f32, b: f32) -> bool {
         (a - b).abs() < 1e-3
+    }
+
+    #[test]
+    fn the_claude_quota_label_is_the_window_then_its_percent() {
+        assert_eq!(quota_label("7d", "27%"), "7d 27%");
+        assert_eq!(quota_label("5h", "100%"), "5h 100%");
     }
 
     #[test]

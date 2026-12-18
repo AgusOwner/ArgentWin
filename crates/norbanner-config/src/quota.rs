@@ -143,6 +143,10 @@ impl Quota {
         self.rows(now)
             .into_iter()
             .map(|(key, window)| {
+                let window = Window {
+                    used: window.used.min(100),
+                    ..window
+                };
                 (
                     short_name(key),
                     window.texts(now).0,
@@ -154,7 +158,11 @@ impl Quota {
 }
 
 fn short_name(key: &str) -> &'static str {
-    if key == "last_5h" { "5h" } else { "7d" }
+    match key {
+        "last_5h" => "5h",
+        "week" => "7d",
+        _ => "?",
+    }
 }
 
 /// A short span such as `<1m`, `2h 14m` or `3d 4h`.
@@ -520,6 +528,23 @@ mod tests {
             ..quota
         };
         assert_eq!(full.bar_rows(NOW), vec![("7d", "100%".to_string(), 1.0)]);
+    }
+
+    #[test]
+    fn a_bar_row_never_goes_past_a_full_window() {
+        let quota = Quota {
+            saved_at: NOW,
+            five_hour: window(250, NOW + 10),
+            seven_day: None,
+        };
+        assert_eq!(quota.bar_rows(NOW), vec![("5h", "100%".to_string(), 1.0)]);
+    }
+
+    #[test]
+    fn only_the_two_known_windows_get_a_short_name() {
+        assert_eq!(short_name("last_5h"), "5h");
+        assert_eq!(short_name("week"), "7d");
+        assert_eq!(short_name("other"), "?");
     }
 
     #[test]
