@@ -15,7 +15,7 @@ use norbanner_core::{
     geom::Rect,
     sdf::{Blob, Scene},
 };
-use norbanner_theme::Palette;
+use norbanner_theme::{Color, Palette};
 use windows::{
     Win32::{
         Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM},
@@ -1198,18 +1198,7 @@ impl Screen {
             look.wallpaper =
                 gpu.wallpaper_picture(&state.wallpaper, self.surface.width, self.surface.height);
         }
-        let layer = if glass.is_some() {
-            palette.surface_container_high
-        } else if state.backdrop.is_some() {
-            // Cards over the glass let it through.
-            palette.surface_container_highest.fade(0.45)
-        } else if transparency.enabled {
-            palette
-                .surface_container
-                .fade(transparency.layers.max(surface_alpha * 0.6))
-        } else {
-            palette.surface_container
-        };
+        let layer = card_layer(config, palette, state.backdrop.is_some(), glass.is_some());
         let s = self.scale;
         let physical = Scene {
             screen: self.scene.screen.scale(s),
@@ -1596,6 +1585,27 @@ fn is_dark(palette: &Palette) -> bool {
     0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b < 0.5
 }
 
+/// The colour of the cards inside drawers: opaque under liquid glass, faded
+/// by the card opacity setting while transparency is on, and a little
+/// see-through over the blurred wallpaper otherwise.
+fn card_layer(config: &Config, palette: &Palette, backdrop: bool, glass: bool) -> Color {
+    let transparency = &config.appearance.transparency;
+    if glass {
+        palette.surface_container_high
+    } else if transparency.enabled {
+        let card = if backdrop {
+            palette.surface_container_highest
+        } else {
+            palette.surface_container
+        };
+        card.fade(transparency.layers)
+    } else if backdrop {
+        palette.surface_container_highest.fade(0.45)
+    } else {
+        palette.surface_container
+    }
+}
+
 /// Keeps a side bubble of height `h` centred at `along` inside the frame
 /// vertically; near the top or bottom it goes all the way, to melt into that
 /// edge.
@@ -1690,5 +1700,42 @@ mod tests {
         assert_eq!(hug_range(0.0, 100.0, 98.0, 20.0, 10.0), 90.0);
         // A bubble bigger than the axis is centred.
         assert_eq!(hug_range(0.0, 100.0, 50.0, 200.0, 10.0), 50.0);
+    }
+
+    #[test]
+    fn the_card_opacity_setting_reaches_the_cards_with_or_without_a_wallpaper() {
+        let palette = Palette {
+            surface_container: Color::rgba(0.1, 0.1, 0.1, 1.0),
+            surface_container_high: Color::rgba(0.2, 0.2, 0.2, 1.0),
+            surface_container_highest: Color::rgba(0.3, 0.3, 0.3, 1.0),
+            ..Palette::default()
+        };
+        let mut config = Config::default();
+        assert_eq!(
+            card_layer(&config, &palette, false, false),
+            palette.surface_container
+        );
+        assert_eq!(
+            card_layer(&config, &palette, true, false),
+            palette.surface_container_highest.fade(0.45)
+        );
+        config.appearance.transparency.enabled = true;
+        config.appearance.transparency.layers = 0.1;
+        assert_eq!(
+            card_layer(&config, &palette, false, false),
+            palette.surface_container.fade(0.1)
+        );
+        assert_eq!(
+            card_layer(&config, &palette, true, false),
+            palette.surface_container_highest.fade(0.1)
+        );
+        assert_eq!(
+            card_layer(&config, &palette, true, true),
+            palette.surface_container_high
+        );
+        assert_eq!(
+            card_layer(&config, &palette, false, true),
+            palette.surface_container_high
+        );
     }
 }
