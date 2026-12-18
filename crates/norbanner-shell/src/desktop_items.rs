@@ -19,8 +19,8 @@ use windows::{
         },
         UI::{
             Shell::{
-                FO_DELETE, FOF_ALLOWUNDO, FOLDERID_Desktop, FOLDERID_PublicDesktop, IFolderView2,
-                IShellBrowser, IShellItem, IShellWindows, KF_FLAG_DEFAULT,
+                FO_DELETE, FO_MOVE, FOF_ALLOWUNDO, FOLDERID_Desktop, FOLDERID_PublicDesktop,
+                IFolderView2, IShellBrowser, IShellItem, IShellWindows, KF_FLAG_DEFAULT,
                 SHCreateItemFromParsingName, SHFILEOPSTRUCTW, SHFileOperationW,
                 SHGetKnownFolderPath, SHOP_FILEPATH, SHObjectProperties, SID_STopLevelBrowser,
                 SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, SVGIO_ALLVIEW, SWC_DESKTOP,
@@ -318,6 +318,38 @@ pub fn recycle(owner: isize, path: &Path) -> bool {
     unsafe { SHFileOperationW(&mut operation) == 0 && !operation.fAnyOperationsAborted.as_bool() }
 }
 
+/// A double-null-terminated list of paths, as the shell's file operations
+/// take them.
+fn path_list<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+    let mut list = Vec::new();
+    for path in paths {
+        list.extend(path.as_os_str().encode_wide().chain([0]));
+    }
+    list.push(0);
+    list
+}
+
+/// Moves files and folders into `folder` as Explorer does: it asks when a
+/// name is taken, shows its progress, and Ctrl+Z in Explorer takes it back.
+/// `true` if they went.
+pub fn move_into(paths: &[PathBuf], folder: &Path) -> bool {
+    if paths.is_empty() || !folder.is_dir() {
+        return false;
+    }
+    let from = path_list(paths.iter().map(PathBuf::as_path));
+    let to = path_list([folder]);
+    let mut operation = SHFILEOPSTRUCTW {
+        wFunc: FO_MOVE,
+        pFrom: PCWSTR(from.as_ptr()),
+        pTo: PCWSTR(to.as_ptr()),
+        fFlags: FOF_ALLOWUNDO.0 as u16,
+        ..Default::default()
+    };
+    // SAFETY: Both lists end in two nulls and outlive the call.
+    unsafe { SHFileOperationW(&mut operation) == 0 && !operation.fAnyOperationsAborted.as_bool() }
+}
+
 /// Explorer's Properties window for an item.
 pub fn properties(id: &str) {
     // SAFETY: The string lives for the call.
@@ -343,4 +375,31 @@ pub fn new_folder(base: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_go_into_the_folder() -> std::io::Result<()> {
+        let base = std::env::temp_dir().join(format!("norbanner-move-{}", std::process::id()));
+        let folder = base.join("carpeta ñ");
+        std::fs::create_dir_all(&folder)?;
+        std::fs::create_dir(base.join("otra"))?;
+        let paths = vec![base.join("uña.txt"), base.join("b.txt"), base.join("otra")];
+        for path in &paths[..2] {
+            std::fs::write(path, "x")?;
+        }
+        let moved = move_into(&paths, &folder);
+        let there = paths
+            .iter()
+            .all(|p| !p.exists() && p.file_name().is_some_and(|n| folder.join(n).exists()));
+        // Not a folder: nothing is moved or made.
+        let refused = !move_into(&[folder.join("b.txt")], &base.join("no-existe"));
+        let stays = folder.join("b.txt").exists();
+        std::fs::remove_dir_all(&base)?;
+        assert!(moved && there && refused && stays);
+        Ok(())
+    }
 }

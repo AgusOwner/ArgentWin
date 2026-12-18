@@ -771,6 +771,50 @@ fn outline(ui: &mut Ui, widget: &Widget, r: Rect, _main: Color) {
     }
 }
 
+// ---- liquid --------------------------------------------------------------
+
+/// Numbers made of clear glass: the wallpaper (moving or not) shows through
+/// them, and only their bevel catches the light.
+pub fn liquid(ui: &mut Ui, widget: &Widget, r: Rect, bounds: Rect) {
+    let c = ui.state.clock;
+    let time = time_text(ui, widget, &c);
+    let date = date(ui, widget, "dddd, d MMMM");
+    let date_h = if date.is_some() { r.h * 0.17 } else { 0.0 };
+    let style = |size: f32| {
+        TextStyle::new(size)
+            .weight(850.0)
+            .center()
+            .face(&widget.font)
+    };
+    let (wide, _) = ui.p.measure(&time, style(100.0));
+    let size = ((r.h - date_h) * 0.86).min(r.w * 96.0 / wide.max(1.0));
+    let height = size * 1.15;
+    let at = Rect::new(r.x, r.y + (r.h - date_h - height) / 2.0, r.w, height);
+    // Seen through a lens: slightly larger, about the middle.
+    let (cx, cy) = at.center();
+    let zoom = 1.08;
+    let seen = Rect::new(
+        cx - (cx - bounds.x) * zoom,
+        cy - (cy - bounds.y) * zoom,
+        bounds.w * zoom,
+        bounds.h * zoom,
+    );
+    let wall = crate::ui::still_wallpaper(ui.config, ui.state)
+        .then(|| ui.state.wallpaper.clone())
+        .flatten();
+    let wall = wall.as_ref().map(|(number, image)| {
+        let key = crate::state::image_key(&format!("desk-wallpaper:{number}"));
+        (key, &**image, seen)
+    });
+    ui.p.text_glass(&time, at, style(size), size, wall);
+    if let Some(date) = date {
+        let at = Rect::new(r.x, at.bottom(), r.w, date_h);
+        let style = TextStyle::new(date_h * 0.62).weight(700.0).center();
+        ui.p.text(&date, at.offset(0.0, 1.5), style, black(0.4));
+        ui.p.text(&date, at, style, white(0.92));
+    }
+}
+
 // ---- depth ---------------------------------------------------------------
 
 /// The cut out subject of the wallpaper with this number, in the pictures'
