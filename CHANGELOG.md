@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **A bar on the top or bottom no longer crowds**: the clock and the keyboard-layout text now get the space they need, so the seconds no longer touch the volume icon and the layout text is no longer squeezed between the microphone and Wi-Fi.
+
+### Español
+
+- **La barra arriba o abajo ya no se amontona**: el reloj y el idioma del teclado tienen ahora el espacio que necesitan, así que los segundos ya no tocan el icono del volumen y el texto del teclado no queda apretado entre el micrófono y el Wi-Fi.
+
 ## [0.2.7]
 
 ### English
