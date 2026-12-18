@@ -590,7 +590,7 @@ pub const WIDGET_STYLES: &[(&str, &[&str])] = &[
             "crystal", "wave", "vinyl", "poster", "pill", "spectrum", "record", "front", "drip",
         ],
     ),
-    ("claude", &["summary", "chart"]),
+    ("claude", &["summary", "chart", "limits"]),
     (
         "lyrics",
         &[
@@ -715,6 +715,7 @@ pub fn widget_min_size(kind: &str, style: &str) -> (f32, f32) {
         ("system", "bars") => (250.0, 160.0),
         ("system", _) => (270.0, 130.0),
         ("claude", "chart") => (270.0, 200.0),
+        ("claude", "limits") => (250.0, 170.0),
         ("claude", _) => (270.0, 160.0),
         ("visualizer", "circle" | "pulse") => (150.0, 150.0),
         ("visualizer", _) => (160.0, 70.0),
@@ -759,6 +760,7 @@ pub fn widget_size(kind: &str, style: &str) -> (f32, f32) {
         ("system", "bars") => (300.0, 180.0),
         ("system", _) => (330.0, 150.0),
         ("claude", "chart") => (330.0, 230.0),
+        ("claude", "limits") => (330.0, 210.0),
         ("claude", _) => (330.0, 180.0),
         ("visualizer", "circle" | "pulse") => (240.0, 240.0),
         ("visualizer", "minimal") => (220.0, 100.0),

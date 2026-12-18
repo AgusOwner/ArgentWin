@@ -497,6 +497,8 @@ page::before {
   transition: border-color 180ms, box-shadow 180ms;
 }
 .text-input.wide { width: 100%; }
+.code-copy { display: flex; gap: 8px; width: 100%; }
+.code-copy .text-input { flex: 1 1 0; min-width: 0; font-family: "Cascadia Code", monospace; font-size: 12px; }
 .text-input:focus { outline: none; border-bottom-color: var(--m3-primary); }
 .text-input:focus { outline: none; border-color: color-mix(in srgb, var(--m3-primary) 70%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--m3-primary) 12%, transparent); }
 .font-preview {

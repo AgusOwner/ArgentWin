@@ -216,6 +216,7 @@ export const openReleaseNotes = (url: string) => invoke<void>("open_release_note
 export const openRepository = () => invoke<void>("open_repository");
 /** Puts the desktop in edit mode (the shell must be running). */
 export const editDesktop = () => invoke<void>("edit_desktop");
+export const claudeStatusCommand = () => invoke<string>("claude_status_command");
 
 let wallpaperRequest: Promise<string | null> | undefined;
 /** One bounded native read per Settings process, including React StrictMode. */

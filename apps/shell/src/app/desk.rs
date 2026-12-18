@@ -314,7 +314,7 @@ impl App {
     }
 
     /// Reads Claude Code's logs on a worker (only what is new since the
-    /// last time) and sends the totals back.
+    /// last time) and sends the totals back, with the plan quota's snapshot.
     pub(super) fn request_claude(&self) {
         use std::sync::atomic::Ordering;
         if self.claude_busy.swap(true, Ordering::AcqRel) {
@@ -333,9 +333,10 @@ impl App {
                         norbanner_shell::claude_usage::local_offset(),
                     )
                 });
+                let quota = norbanner_config::quota::load(&norbanner_config::quota::default_path());
                 busy.store(false, Ordering::Release);
                 if let Some(usage) = usage {
-                    let _ = tx.send(Work::Claude(usage));
+                    let _ = tx.send(Work::Claude(usage, quota));
                     wake(control);
                 }
             });
@@ -728,6 +729,7 @@ impl App {
                     "clock" => widget.shows("seconds") || clock_minute_changed,
                     "music" => playing,
                     "calendar" => clock_minute_changed,
+                    "claude" => widget.style == "limits" && clock_minute_changed,
                     "system" => {
                         sample = true;
                         true

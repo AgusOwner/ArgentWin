@@ -276,6 +276,8 @@ pub struct SystemState {
     pub spectrum: norbanner_shell::spectrum::Frame,
     /// Claude Code's tokens, for the desktop's Claude widget.
     pub claude: Option<norbanner_shell::claude_usage::Usage>,
+    /// Claude Code's plan quota, as its status line last saved it.
+    pub claude_quota: Option<norbanner_config::quota::Quota>,
     pub apps: Arc<Vec<App>>,
     pub icons: Icons,
     /// Brightness per HMONITOR, 0–1, for screens that support DDC/CI.

@@ -216,8 +216,11 @@ enum Work {
     Wallpaper(u64, norbanner_shell::icons::IconImage),
     /// The subject of the wallpaper with that number, if it has one.
     Subject(u32, Option<norbanner_shell::subject::Subject>),
-    /// Claude Code's tokens, for the Claude widget.
-    Claude(norbanner_shell::claude_usage::Usage),
+    /// Claude Code's tokens and plan quota, for the Claude widget.
+    Claude(
+        norbanner_shell::claude_usage::Usage,
+        Option<norbanner_config::quota::Quota>,
+    ),
     /// A picture of a file on the dashboard's shelf.
     ShelfThumb(PathBuf, Option<IconImage>),
     /// A wallpaper's picture for the launcher's gallery.
@@ -6194,9 +6197,12 @@ impl App {
                     }
                 }
                 Work::WallpaperSet(path, ok) => self.wallpaper_set(&path, ok),
-                Work::Claude(usage) => {
-                    if self.state.claude.as_ref() != Some(&usage) {
+                Work::Claude(usage, quota) => {
+                    if self.state.claude.as_ref() != Some(&usage)
+                        || self.state.claude_quota != quota
+                    {
                         self.state.claude = Some(usage);
+                        self.state.claude_quota = quota;
                         self.mark_desks_dirty();
                     }
                 }
