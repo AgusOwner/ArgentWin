@@ -10,7 +10,7 @@
 use std::time::Instant;
 
 use norbanner_core::{
-    anim::{Anim, Curve},
+    anim::{Anim, Curve, logo_key},
     geom::Rect,
 };
 use norbanner_shell::status::Network;
@@ -48,6 +48,8 @@ pub struct BarState {
     pub power: Option<Rect>,
     /// How much room there is around it, to the items beside it.
     pub power_room: f32,
+    /// The logo last frame, which an animated GIF redraws as it moves.
+    pub logo: Option<Rect>,
     /// The app folders' tiles last frame (with each folder's place), and
     /// the + that makes one.
     pub folder_tiles: Vec<(Rect, usize)>,
@@ -69,6 +71,7 @@ impl Default for BarState {
             battery: None,
             power: None,
             power_room: 0.0,
+            logo: None,
             folder_tiles: Vec::new(),
             add_folder: None,
             folder_open: None,
@@ -329,6 +332,7 @@ pub fn draw(ui: &mut Ui, bar: Rect, state: &mut BarState, monitor: isize) {
     state.keyboard = None;
     state.battery = None;
     state.power = None;
+    state.logo = None;
     // With liquid glass the items sit in the frame's own glass, with no edge
     // around them.
     let island = centered && ui.p.glass.is_none();
@@ -379,7 +383,10 @@ pub fn draw(ui: &mut Ui, bar: Rect, state: &mut BarState, monitor: isize) {
         let Some(slot) = *slot else { continue };
         let rect = along.rect(slot, (cross, inner));
         match entry {
-            Entry::Logo => logo(ui, rect),
+            Entry::Logo => {
+                state.logo = Some(rect);
+                logo(ui, rect);
+            }
             Entry::Workspaces => workspaces(ui, rect, state, fit, along),
             Entry::Spacer => {}
             Entry::ActiveWindow => active_window(ui, rect, along),
@@ -666,8 +673,11 @@ fn logo(ui: &mut Ui, rect: Rect) {
     ui.click(rect, Action::ToggleLauncher);
     let side = rect.w.min(rect.h) * if hovered { 0.92 } else { 0.82 };
     let image = rect.centered(side, side);
-    if let Some(logo) = ui.state.logo.clone() {
-        ui.p.image_fit(image_key(&format!("logo:{}", logo.width)), &logo, image);
+    if let Some((n, logo)) = ui.state.logo.clone() {
+        let (i, _) = logo.frame(ui.now);
+        if let Some(frame) = logo.frames.get(i) {
+            ui.p.image_fit(image_key(&logo_key(n, i)), frame, image);
+        }
     } else {
         let (cx, cy) = rect.center();
         let colour = ui.pal.primary;

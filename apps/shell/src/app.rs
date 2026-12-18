@@ -76,7 +76,7 @@ use crate::{
     modules::{Edge, bar, launcher::LauncherState, session::SessionState},
     render::{Gpu, paint},
     screen::{self, BarDrop, Drag, Screen},
-    state::{ActiveWindow, Clock, DesktopApp, LyricsView, SystemState},
+    state::{ActiveWindow, Clock, DesktopApp, Logo, LyricsView, SystemState},
     strings,
     tokens::Tokens,
     ui::{HitKind, Slider},
@@ -131,6 +131,8 @@ const AVATAR_EVERY: u32 = 40;
 const REST_AFTER: Duration = Duration::from_secs(12);
 /// A look at the pointer, a moment after a burst of mouse movement.
 const TIMER_POINTER: usize = 10;
+const TIMER_LOGO: usize = 11;
+const LOGO_EVERY: u32 = 40;
 /// The pointer may have rested long enough on an edge shared with another
 /// monitor.
 const TIMER_DWELL: usize = 40;
@@ -184,7 +186,7 @@ enum Work {
         std::collections::HashMap<String, u32>,
     ),
     Avatar(IconImage),
-    Logo(IconImage),
+    Logo(u64, Logo),
     Backdrop(u64, IconImage),
     /// Pictures of windows for the windows panel.
     Previews(Vec<(isize, Option<IconImage>)>),
@@ -705,58 +707,63 @@ impl Drop for HiddenLayers {
 /// The bar's logo: the image at `path` (any format Windows decodes, PNG
 /// with transparency included), or Norbanner's own when empty or unreadable.
 /// Requires COM on the calling thread.
-fn load_logo(path: &str) -> Option<IconImage> {
+fn load_logo(path: &str) -> Option<Logo> {
     static BUNDLED: &[u8] = include_bytes!("../../../assets/brand/norbanner-1024.png");
-    let path = path.trim();
-    if !path.is_empty()
-        && let Some(image) = norbanner_shell::wallpaper::thumbnail(std::path::Path::new(path), 256)
-    {
-        return Some(trim_transparent(image));
-    }
-    norbanner_shell::imagery::decode(BUNDLED, 128, 4_000_000)
+    let path = Path::new(path.trim());
+    let (frames, delays): (Vec<IconImage>, Vec<u32>) = if path.as_os_str().is_empty() {
+        (Vec::new(), Vec::new())
+    } else if let Some(frames) = crate::live_wallpaper::logo_frames(path, 128) {
+        frames
+            .into_iter()
+            .map(|(image, delay)| (image, delay.as_millis() as u32))
+            .unzip()
+    } else {
+        if norbanner_shell::wallpaper::media(path) == Some(norbanner_shell::wallpaper::Media::Gif) {
+            norbanner_shell::log::line(&format!(
+                "logo: {} will not animate (unreadable, a single frame, or too large or long)",
+                path.file_name().unwrap_or_default().display()
+            ));
+        }
+        let still = norbanner_shell::wallpaper::thumbnail(path, 256);
+        (still.into_iter().collect(), Vec::new())
+    };
+    let frames = if frames.is_empty() {
+        vec![norbanner_shell::imagery::decode(BUNDLED, 128, 4_000_000)?]
+    } else {
+        trim_transparent(frames)
+    };
+    Some(Logo {
+        frames,
+        delays,
+        start: Instant::now(),
+    })
 }
 
 /// Crops transparent margins (logos often come with a wide empty border),
 /// keeping the result square so it centres in its slot.
-fn trim_transparent(image: IconImage) -> IconImage {
-    let (w, h) = (image.width as usize, image.height as usize);
-    let alpha = |x: usize, y: usize| image.bgra[(y * w + x) * 4 + 3];
-    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
-    for y in 0..h {
-        for x in 0..w {
-            if alpha(x, y) > 24 {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
-            }
-        }
-    }
-    if x0 > x1 || y0 > y1 {
-        return image;
-    }
-    // Square around the content's centre.
-    let side = (x1 - x0 + 1).max(y1 - y0 + 1);
-    let cx = (x0 + x1) / 2;
-    let cy = (y0 + y1) / 2;
-    let left = cx.saturating_sub(side / 2);
-    let top = cy.saturating_sub(side / 2);
-    let mut bgra = vec![0u8; side * side * 4];
-    for y in 0..side {
-        for x in 0..side {
-            let (sx, sy) = (left + x, top + y);
-            if sx < w && sy < h {
-                let from = (sy * w + sx) * 4;
-                let to = (y * side + x) * 4;
-                bgra[to..to + 4].copy_from_slice(&image.bgra[from..from + 4]);
-            }
-        }
-    }
-    IconImage {
-        width: side as u32,
-        height: side as u32,
-        bgra,
-    }
+fn trim_transparent(frames: Vec<IconImage>) -> Vec<IconImage> {
+    let Some(first) = frames.first() else {
+        return frames;
+    };
+    let (width, height, frames) = norbanner_core::crop::trim_transparent(
+        first.width,
+        first.height,
+        frames.into_iter().map(|image| image.bgra).collect(),
+    );
+    frames
+        .into_iter()
+        .map(|bgra| IconImage {
+            width,
+            height,
+            bgra,
+        })
+        .collect()
+}
+
+fn shows_logo(screen: &Screen, border: f32) -> bool {
+    !screen.is_fullscreen
+        && screen.bar_state.logo.is_some()
+        && screen.placements.bar_width > border + 1.0
 }
 
 /// Norbanner's Settings app, installed beside the shell.
@@ -1103,6 +1110,8 @@ pub struct App {
     wallpaper_source: Option<u32>,
     /// Rejects wallpaper results from an older file change.
     wallpaper_generation: u64,
+    /// Rejects logo results from an older configuration change.
+    logo_generation: u64,
     /// The wallpaper whose subject is being looked for.
     subject_wanted: Option<u32>,
     /// Files to drag out of the shelf, once this event is handled.
@@ -1149,6 +1158,7 @@ pub struct App {
     /// Whether the pointer poll and the avatar's beat run now.
     poll_running: bool,
     avatar_running: bool,
+    logo_running: bool,
     /// Its timer waits for the next heartbeat.
     avatar_rests: bool,
     /// When to give back the memory that opening things took: a while after
@@ -1328,6 +1338,7 @@ impl App {
             theme: Theme::default(),
             wallpaper_source: None,
             wallpaper_generation: 0,
+            logo_generation: 0,
             subject_wanted: None,
             drag_out: None,
             state: SystemState {
@@ -1368,6 +1379,7 @@ impl App {
             pointer_timer: false,
             poll_running: false,
             avatar_running: false,
+            logo_running: false,
             avatar_rests: false,
             rest_at: Some(Instant::now() + REST_AFTER),
             wallpaper_forced: false,
@@ -1512,6 +1524,7 @@ impl App {
         // Apps, the account picture and the logo, once.
         let tx = self.work_tx.clone();
         let logo_path = self.config.bar.logo.clone();
+        let logo_generation = self.logo_generation;
         let own_pins = self.config.bar.pins.clone();
         let _ = thread::Builder::new()
             .name("catalogue".into())
@@ -1519,7 +1532,7 @@ impl App {
                 // SAFETY: COM for this worker thread only.
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
                 if let Some(logo) = load_logo(&logo_path) {
-                    let _ = tx.send(Work::Logo(logo));
+                    let _ = tx.send(Work::Logo(logo_generation, logo));
                 }
                 if let Some(avatar) = norbanner_shell::user::picture()
                     .and_then(|p| norbanner_shell::wallpaper::thumbnail(&p, 160))
@@ -2213,6 +2226,8 @@ impl App {
         }
         let theme_changed = config.theme != self.config.theme;
         if config.bar.logo != self.config.bar.logo {
+            self.logo_generation = self.logo_generation.wrapping_add(1);
+            let generation = self.logo_generation;
             let tx = self.work_tx.clone();
             let control = self.control.0 as isize;
             let path = config.bar.logo.clone();
@@ -2220,7 +2235,7 @@ impl App {
                 // SAFETY: COM for this worker thread only.
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
                 if let Some(logo) = load_logo(&path) {
-                    let _ = tx.send(Work::Logo(logo));
+                    let _ = tx.send(Work::Logo(generation, logo));
                     // SAFETY: Posting to a possibly destroyed window is harmless.
                     unsafe {
                         let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
@@ -5817,6 +5832,21 @@ impl App {
                     }
                 }
             }
+            Event::Timer(TIMER_LOGO) => {
+                if self.logo_running
+                    && let Some((_, logo)) = &self.state.logo
+                {
+                    let (_, left) = logo.frame(now);
+                    let next =
+                        norbanner_core::anim::next_tick(left, crate::pace::frame(LOGO_EVERY));
+                    // SAFETY: Retimes our own window's timer.
+                    unsafe { SetTimer(Some(self.control), TIMER_LOGO, next, None) };
+                }
+                let border = self.config.border.thickness;
+                for screen in &mut self.screens {
+                    screen.tick |= shows_logo(screen, border);
+                }
+            }
             Event::Timer(TIMER_WAVE) => {
                 for screen in &mut self.screens {
                     screen.dirty |= screen.lyrics.wanted;
@@ -6209,7 +6239,20 @@ impl App {
                     }
                 }
                 Work::Avatar(image) => self.state.avatar = Some(Arc::new(image)),
-                Work::Logo(image) => self.state.logo = Some(Arc::new(image)),
+                Work::Logo(generation, logo) => {
+                    if !wallpaper_result_is_current(self.logo_generation, generation) {
+                        continue;
+                    }
+                    let next = self.state.logo.as_ref().map_or(0, |(n, _)| n + 1);
+                    if let Some((old, before)) = &self.state.logo {
+                        for i in 0..before.frames.len() {
+                            paint::forget_image(crate::state::image_key(
+                                &norbanner_core::anim::logo_key(*old, i),
+                            ));
+                        }
+                    }
+                    self.state.logo = Some((next, Arc::new(logo)));
+                }
                 Work::Backdrop(generation, image) => {
                     if !wallpaper_result_is_current(self.wallpaper_generation, generation) {
                         continue;
@@ -7266,9 +7309,17 @@ impl App {
             || self.desks.iter().any(|d| d.drag.is_some());
         let avatar =
             self.state.avatar.is_some() && self.screens.iter().any(|s| s.bar_state.power.is_some());
+        let border = self.config.border.thickness;
+        let logo = self
+            .state
+            .logo
+            .as_ref()
+            .is_some_and(|(_, logo)| logo.frames.len() > 1)
+            && self.screens.iter().any(|s| shows_logo(s, border));
         for (timer, want, running, every) in [
             (TIMER_POLL, poll, &mut self.poll_running, 33),
             (TIMER_AVATAR, avatar, &mut self.avatar_running, AVATAR_EVERY),
+            (TIMER_LOGO, logo, &mut self.logo_running, LOGO_EVERY),
         ] {
             if want == *running {
                 continue;

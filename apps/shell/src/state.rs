@@ -253,7 +253,9 @@ pub struct SystemState {
     pub usage: Usage,
     pub user_name: String,
     pub avatar: Option<Arc<IconImage>>,
-    pub logo: Option<Arc<IconImage>>,
+    /// The bar's logo; the number changes with each new one (its frames'
+    /// image cache keys).
+    pub logo: Option<(u32, Arc<Logo>)>,
     /// The wallpaper, small and blurred, for frosted panels; the number
     /// changes with each new one (the image cache key).
     pub backdrop: Option<(u32, Arc<IconImage>)>,
@@ -501,6 +503,24 @@ impl Icons {
             }
         }
         any
+    }
+}
+
+/// The bar's logo: a still picture, or the frames of an animated GIF.
+pub struct Logo {
+    /// The pictures, all of one size; a still logo has one.
+    pub frames: Vec<IconImage>,
+    /// How long each frame shows, in milliseconds; empty for a still logo.
+    pub delays: Vec<u32>,
+    /// When it started moving.
+    pub start: Instant,
+}
+
+impl Logo {
+    /// The frame shown at `now`, and the milliseconds until the next one.
+    pub fn frame(&self, now: Instant) -> (usize, u32) {
+        let elapsed = now.saturating_duration_since(self.start).as_millis();
+        norbanner_core::anim::frame_at(&self.delays, u64::try_from(elapsed).unwrap_or(u64::MAX))
     }
 }
 

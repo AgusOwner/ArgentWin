@@ -18,7 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use norbanner_core::geom::Rect;
+use norbanner_core::{anim::fits, geom::Rect};
 use norbanner_shell::{
     icons::IconImage,
     wallpaper::{Media, media},
@@ -44,8 +44,8 @@ use windows::{
             },
             Imaging::{
                 CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPBGRA, IWICBitmapDecoder,
-                IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapPaletteTypeCustom,
-                WICDecodeMetadataCacheOnDemand,
+                IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant,
+                WICBitmapPaletteTypeCustom, WICDecodeMetadataCacheOnDemand,
             },
         },
         Media::MediaFoundation::{
@@ -190,7 +190,7 @@ impl Gif {
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
                 // Full, the channel holds the worker back (a paused
                 // wallpaper costs nothing); closed, it ends it.
-                if play_gif(&file, |frame| tx.send(frame).is_ok()).is_none() {
+                if play_gif(&file, 40_000_000, |_, frame| tx.send(frame).is_ok()).is_none() {
                     norbanner_shell::log::line(&format!(
                         "live wallpaper: could not read {}",
                         file.display()
@@ -311,7 +311,7 @@ fn number(reader: &windows::Win32::Graphics::Imaging::IWICMetadataQueryReader, n
 /// Gives `show` every frame of a GIF, composed onto its canvas as browsers
 /// show it, over and over until it returns `false`. A GIF with a single
 /// frame is given once. `None` when the file cannot be read.
-fn play_gif(path: &Path, mut show: impl FnMut(Frame) -> bool) -> Option<()> {
+fn play_gif(path: &Path, max_pixels: u64, mut show: impl FnMut(u32, Frame) -> bool) -> Option<()> {
     // SAFETY: WIC objects live for this function; pixel buffers are sized
     // for exactly the rects copied.
     unsafe {
@@ -339,7 +339,7 @@ fn play_gif(path: &Path, mut show: impl FnMut(Frame) -> bool) -> Option<()> {
         if width == 0 || height == 0 {
             (width, height) = (fw, fh);
         }
-        if width == 0 || height == 0 || u64::from(width) * u64::from(height) > 40_000_000 {
+        if width == 0 || height == 0 || u64::from(width) * u64::from(height) > max_pixels {
             return None;
         }
         let stride = width as usize * 4;
@@ -368,6 +368,9 @@ fn play_gif(path: &Path, mut show: impl FnMut(Frame) -> bool) -> Option<()> {
             let disposal = read("/grctlext/Disposal");
             let (mut w, mut h) = (0, 0);
             frame.GetSize(&mut w, &mut h).ok()?;
+            if u64::from(w) * u64::from(h) > max_pixels {
+                return None;
+            }
             let converter = factory.CreateFormatConverter().ok()?;
             converter
                 .Initialize(
@@ -409,7 +412,7 @@ fn play_gif(path: &Path, mut show: impl FnMut(Frame) -> bool) -> Option<()> {
                 height,
                 bgra: canvas.clone(),
             };
-            if !show((composed, delay)) || readable == 1 {
+            if !show(index, (composed, delay)) || readable == 1 {
                 break;
             }
             match disposal {
@@ -431,6 +434,107 @@ fn play_gif(path: &Path, mut show: impl FnMut(Frame) -> bool) -> Option<()> {
             }
         }
         Some(())
+    }
+}
+
+const LOGO_FRAMES: u32 = 256;
+const LOGO_BYTES: usize = 16 * 1024 * 1024;
+const LOGO_PIXELS: u64 = 1_000_000;
+const LOGO_ALL_PIXELS: u64 = 64_000_000;
+
+/// One loop of the GIF at `path` for the bar's logo: each frame composed as
+/// browsers show it, made to fit `max_side`, with how long it shows. `None`
+/// when it is not a GIF, does not move, or is too large or too long to
+/// animate. Requires COM on the calling thread.
+pub fn logo_frames(path: &Path, max_side: u32) -> Option<Vec<Frame>> {
+    if max_side == 0 || media(path) != Some(Media::Gif) {
+        return None;
+    }
+    // SAFETY: The factory and the decoder are ours and live while used; the
+    // caller set up COM on this thread.
+    let (factory, count) = unsafe {
+        let factory: IWICImagingFactory =
+            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+        let count = factory
+            .CreateDecoderFromFilename(
+                &HSTRING::from(path.as_os_str()),
+                None,
+                windows::Win32::Foundation::GENERIC_READ,
+                WICDecodeMetadataCacheOnDemand,
+            )
+            .ok()?
+            .GetFrameCount()
+            .ok()?;
+        (factory, count)
+    };
+    if !(2..=LOGO_FRAMES).contains(&count) {
+        return None;
+    }
+    let mut frames: Vec<Frame> = Vec::new();
+    let mut whole = true;
+    let max_pixels = LOGO_PIXELS.min(LOGO_ALL_PIXELS / u64::from(count));
+    play_gif(path, max_pixels, |index, (image, delay)| {
+        if index == 0 && !frames.is_empty() {
+            return false;
+        }
+        match shrink(&factory, &image, max_side) {
+            Some(small)
+                if fits(
+                    frames.len() + 1,
+                    small.bgra.len(),
+                    LOGO_FRAMES as usize,
+                    LOGO_BYTES,
+                ) =>
+            {
+                frames.push((small, delay));
+            }
+            _ => whole = false,
+        }
+        whole && frames.len() < LOGO_FRAMES as usize
+    })?;
+    (whole && frames.len() > 1).then_some(frames)
+}
+
+fn shrink(factory: &IWICImagingFactory, image: &IconImage, side: u32) -> Option<IconImage> {
+    let divisor = image.width.max(image.height).max(side).max(1);
+    let fit = |v: u32| ((u64::from(v) * u64::from(side)) / u64::from(divisor)).max(1) as u32;
+    let (width, height) = (fit(image.width), fit(image.height));
+    // SAFETY: WIC copies `bgra`, which holds width*height*4 bytes, into its
+    // own bitmap; the destination is sized for its exact stride.
+    unsafe {
+        let source = factory
+            .CreateBitmapFromMemory(
+                image.width,
+                image.height,
+                &GUID_WICPixelFormat32bppPBGRA,
+                image.width * 4,
+                &image.bgra,
+            )
+            .ok()?;
+        let scaler = factory.CreateBitmapScaler().ok()?;
+        scaler
+            .Initialize(&source, width, height, WICBitmapInterpolationModeFant)
+            .ok()?;
+        let converter = factory.CreateFormatConverter().ok()?;
+        converter
+            .Initialize(
+                &scaler,
+                &GUID_WICPixelFormat32bppPBGRA,
+                WICBitmapDitherTypeNone,
+                None,
+                0.0,
+                WICBitmapPaletteTypeCustom,
+            )
+            .ok()?;
+        let mut bgra = vec![0u8; width as usize * height as usize * 4];
+        converter
+            .CopyPixels(std::ptr::null(), width * 4, &mut bgra)
+            .ok()?;
+        Some(IconImage {
+            width,
+            height,
+            bgra,
+        })
     }
 }
 
@@ -690,7 +794,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("norbanner-{}.gif", std::process::id()));
         std::fs::write(&path, &gif)?;
         let mut seen = Vec::new();
-        let read = play_gif(&path, |(image, delay)| {
+        let read = play_gif(&path, 40_000_000, |_, (image, delay)| {
             seen.push((image.bgra[0], image.bgra[2], delay.as_millis()));
             seen.len() < 5
         });
@@ -698,6 +802,32 @@ mod tests {
         assert!(read.is_some());
         let (red, blue) = ((0, 255, 50), (255, 0, 50));
         assert_eq!(seen, [red, blue, red, blue, red]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_gif_logo_keeps_one_loop_of_small_frames() -> std::io::Result<()> {
+        // SAFETY: COM for this test thread.
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let mut gif = b"GIF89a\x02\0\x02\0\x80\0\0\xff\0\0\0\0\xff".to_vec();
+        for pixels in [[0x84u8, 0x51], [0x8c, 0x53]] {
+            gif.extend(b"!\xf9\x04\x04\x05\0\0\0,\0\0\0\0\x02\0\x02\0\0\x02\x02");
+            gif.extend(pixels);
+            gif.push(0);
+        }
+        gif.push(b';');
+        let path = std::env::temp_dir().join(format!("norbanner-logo-{}.gif", std::process::id()));
+        std::fs::write(&path, &gif)?;
+        let frames = logo_frames(&path, 1).unwrap_or_default();
+        std::fs::remove_file(&path)?;
+        let sizes: Vec<_> = frames
+            .iter()
+            .map(|(image, delay)| (image.width, image.height, delay.as_millis()))
+            .collect();
+        assert_eq!(sizes, [(1, 1, 50), (1, 1, 50)]);
+        let (red, blue) = (&frames[0].0.bgra, &frames[1].0.bgra);
+        assert!(red[2] >= 250 && red[0] <= 5, "{red:?}");
+        assert!(blue[0] >= 250 && blue[2] <= 5, "{blue:?}");
         Ok(())
     }
 }
