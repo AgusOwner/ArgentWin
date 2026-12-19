@@ -322,7 +322,7 @@ pub fn draw(
     // Items staying put first, then the dragged ones above them.
     for (i, icon) in desk_icons.iter().enumerate() {
         if !moving.contains(&i) {
-            desk_icon(ui, icon, icon.rect, amount(&icon.id), bounds);
+            desk_icon(ui, icon, icon.rect, amount(&icon.id));
         }
     }
     for &i in &moving {
@@ -353,7 +353,7 @@ pub fn draw(
             12.0 * icon_scale_factor,
         );
         ui.p.push_scale(1.1, cx, cy);
-        desk_icon(ui, icon, moved, 0.0, bounds);
+        desk_icon(ui, icon, moved, 0.0);
         ui.p.pop_transform();
     }
     if let Some(band) = extras.band {
@@ -474,9 +474,9 @@ fn draw_one(
             let covered = if widget.free_date() {
                 let mut dateless = widget.clone();
                 dateless.set_part("date", false);
-                clock(&mut w_ui, &dateless, inner)
+                clock(&mut w_ui, &dateless, inner, bounds)
             } else {
-                clock(&mut w_ui, widget, inner)
+                clock(&mut w_ui, widget, inner, bounds)
             };
             if widget.in_depth() {
                 crate::modules::clocks::subject_over(&mut w_ui, covered.unwrap_or(r), bounds);
@@ -597,7 +597,7 @@ pub fn draw_moving(
 pub const WALLPAPER_FADE: std::time::Duration = std::time::Duration::from_millis(450);
 
 /// The wallpaper over the whole screen, filled as Windows shows it.
-fn wallpaper(ui: &mut Ui, bounds: Rect) {
+pub fn wallpaper(ui: &mut Ui, bounds: Rect) {
     let key = |number: u32| state::image_key(&format!("desk-wallpaper:{number}"));
     let mut shown = 1.0;
     if let Some((number, image, since)) = &ui.state.wallpaper_before {
@@ -631,7 +631,7 @@ fn draw_fence(ui: &mut Ui, fence: &Fence, bounds: Rect, palettes: (Palette, Pale
             // The reference's Frosted Glass: the same glass, veiled by the
             // blurred picture.
             liquid_glass(ui, r, radius, bounds);
-            if let Some((generation, image)) = ui.state.backdrop.clone() {
+            if let Some((generation, image)) = still_backdrop(ui) {
                 let key = state::image_key(&format!("desk-glass:{generation}"));
                 ui.p.faded(0.9, |painter| {
                     painter.image_window(key, &image, bounds, r, radius)
@@ -641,7 +641,7 @@ fn draw_fence(ui: &mut Ui, fence: &Fence, bounds: Rect, palettes: (Palette, Pale
         "dark" => {
             // Frosted, darker (brightness -0.3), same blur.
             liquid_glass(ui, r, radius, bounds);
-            if let Some((generation, image)) = ui.state.backdrop.clone() {
+            if let Some((generation, image)) = still_backdrop(ui) {
                 let key = state::image_key(&format!("desk-glass:{generation}"));
                 ui.p.faded(0.9, |painter| {
                     painter.image_window(key, &image, bounds, r, radius)
@@ -651,13 +651,13 @@ fn draw_fence(ui: &mut Ui, fence: &Fence, bounds: Rect, palettes: (Palette, Pale
         }
         "solid" => ui.p.rect(r, radius, p.surface_container.fade(0.92)),
         _ => {
-            match ui.state.backdrop.clone() {
+            match still_backdrop(ui) {
                 Some((generation, image)) => {
                     let key = state::image_key(&format!("desk-glass:{generation}"));
                     ui.p.image_window(key, &image, bounds, r, radius);
                     ui.p.rect(r, radius, p.surface.with_alpha(0.42));
                 }
-                None => ui.p.rect(r, radius, p.surface_container.fade(0.7)),
+                None => ui.p.rect(r, radius, p.surface.with_alpha(0.5)),
             }
             ui.p.rect_vgradient(
                 r,
@@ -706,7 +706,11 @@ fn draw_fence(ui: &mut Ui, fence: &Fence, bounds: Rect, palettes: (Palette, Pale
     } else {
         (other_p, theme_p)
     };
-    let ink = if fence.background == "solid" {
+    let moving = !crate::ui::still_wallpaper(ui.config, ui.state);
+    let ink = if moving && fence.background == "none" {
+        dark_p.on_surface
+    } else if moving || fence.background == "solid" {
+        // Over the theme's own colour, whole or as a veil.
         p.on_surface
     } else {
         match backdrop_luma(ui, bounds, head) {
@@ -822,10 +826,33 @@ fn drop_places(ui: &mut Ui, slots: &[Rect], targets: &[Rect], fade: f32) {
     }
 }
 
+/// The outline through these corners, each rounded by its own radius.
+fn rounded_shape(corners: &[(f32, f32, f32)]) -> Vec<(f32, f32)> {
+    const STEPS: usize = 8;
+    let n = corners.len();
+    let mut points = Vec::with_capacity(n * (STEPS + 1));
+    for (i, &(x, y, radius)) in corners.iter().enumerate() {
+        // Where the curve leaves each side: never past its middle.
+        let towards = |(ox, oy, _): (f32, f32, f32)| {
+            let (dx, dy) = (ox - x, oy - y);
+            let length = dx.hypot(dy).max(1.0e-3);
+            let k = radius.min(length / 2.0) / length;
+            (x + dx * k, y + dy * k)
+        };
+        let from = towards(corners[(i + n - 1) % n]);
+        let to = towards(corners[(i + 1) % n]);
+        for step in 0..=STEPS {
+            let t = step as f32 / STEPS as f32;
+            let (a, b, c) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
+            points.push((a * from.0 + b * x + c * to.0, a * from.1 + b * y + c * to.1));
+        }
+    }
+    points
+}
+
 /// A folder drawn in the theme's colours: the back with its tab, a sheet
-/// peeking out, and the front lit from the top. As glass, the wallpaper
-/// shows blurred through both, tinted.
-fn themed_folder(ui: &mut Ui, r: Rect, bounds: Rect) {
+/// peeking out, and the front lit from the top; or all of it in clear glass.
+fn themed_folder(ui: &mut Ui, r: Rect) {
     let p = *ui.pal;
     let r = r.inset(r.w * 0.06);
     let (w, h) = (r.w, r.h);
@@ -844,38 +871,50 @@ fn themed_folder(ui: &mut Ui, r: Rect, bounds: Rect) {
         ui.p.rect(edge, 0.75, white(0.35));
         return;
     }
-    let radius = h * 0.12;
-    ui.p.glow(front, radius, Color::rgba(0.0, 0.0, 0.0, 0.28), 5.0);
-    // The back, fainter, and the sheet inside, seen through the front.
-    ui.p.rect(tab, h * 0.07, p.primary.with_alpha(0.42));
-    ui.p.rect(back, radius, p.primary.with_alpha(0.42));
-    ui.p.rect(sheet, h * 0.05, white(0.5));
-    if let Some((generation, image)) = ui.state.backdrop.clone() {
-        let key = state::image_key(&format!("desk-glass:{generation}"));
-        // Not whole, so the sheet is guessed behind the glass.
-        ui.p.faded(0.86, |painter| {
-            painter.image_window(key, &image, bounds, front, radius);
-        });
-    }
-    ui.p.rect_gradient(
-        front,
-        radius,
-        p.primary.with_alpha(0.34),
-        p.tertiary.with_alpha(0.2),
+    // Clear glass, like the glass clock: what is behind shows through, the
+    // wallpaper moving or not, and the edges catch the light.
+    let tab = (r.x + w * 0.40, r.x + w * 0.50);
+    let (top, lid, floor) = (r.y + h * 0.10, r.y + h * 0.21, r.y + h * 0.90);
+    let round = h * 0.09;
+    let whole = Rect::new(r.x, top, w, floor - top);
+    let back = rounded_shape(&[
+        (r.x, top, round),
+        (tab.0, top, round * 0.7),
+        (tab.1, lid, round * 0.7),
+        (r.right(), lid, round),
+        (r.right(), floor, round),
+        (r.x, floor, round),
+    ]);
+    ui.p.shape_glass(
+        &back,
+        whole,
+        (p.primary.with_alpha(0.50), p.primary.with_alpha(0.16)),
     );
-    ui.p.rect_vgradient(
-        Rect::new(front.x, front.y, front.w, front.h * 0.5),
-        radius,
-        white(0.26),
-        white(0.0),
+    // The sheet: crisp where it peeks out, lost in the frost of the front.
+    let sheet = Rect::new(r.x + w * 0.11, r.y + h * 0.27, w * 0.78, h * 0.36);
+    ui.p.rect_vgradient(sheet, h * 0.04, white(0.95), white(0.0));
+    // The front, a little wider at its top as if it leaned out.
+    let face = Rect::new(r.x, r.y + h * 0.37, w, h * 0.55);
+    let lean = w * 0.025;
+    let front = rounded_shape(&[
+        (face.x - lean, face.y, round),
+        (face.right() + lean, face.y, round),
+        (face.right(), face.bottom(), round),
+        (face.x, face.bottom(), round),
+    ]);
+    ui.p.shape_glass(
+        &front,
+        face,
+        (
+            white(0.34).mix(p.primary.with_alpha(0.5), 0.45),
+            p.primary.with_alpha(0.22),
+        ),
     );
-    ui.p.outline(front, radius, 1.0, white(0.34));
-    ui.p.rect(edge, 0.75, white(0.5));
 }
 
 /// An item of the Desktop folder: its icon and name, highlighted when
 /// selected, and the hover effect chosen in the settings (`amount` 0–1).
-fn desk_icon(ui: &mut Ui, icon: &DeskIcon, r: Rect, amount: f32, bounds: Rect) {
+fn desk_icon(ui: &mut Ui, icon: &DeskIcon, r: Rect, amount: f32) {
     let p = *ui.pal;
     let effect = ui.config.desktop.hover_effect.as_str();
     let scale = icon_scale(ui.config.desktop.icon_size_px());
@@ -948,7 +987,7 @@ fn desk_icon(ui: &mut Ui, icon: &DeskIcon, r: Rect, amount: f32, bounds: Rect) {
         }
     }
     if icon.folder && ui.config.desktop.themed_folders {
-        themed_folder(ui, image_rect, bounds);
+        themed_folder(ui, image_rect);
     } else {
         match ui.state.icons.get(&icon.id) {
             Some(image) => {
@@ -993,17 +1032,26 @@ fn card(ui: &mut Ui, widget: &Widget, r: Rect, bounds: Rect) {
         "liquid" => liquid_glass(ui, r, radius, bounds),
         "solid" => ui.p.rect(r, radius, p.surface_container.fade(0.92)),
         _ => {
-            match ui.state.backdrop.clone() {
+            match still_backdrop(ui) {
                 Some((generation, image)) => {
                     let key = state::image_key(&format!("desk-glass:{generation}"));
                     ui.p.image_window(key, &image, bounds, r, radius);
                     ui.p.rect(r, radius, p.surface.with_alpha(0.45));
                 }
-                None => ui.p.rect(r, radius, p.surface_container.fade(0.75)),
+                None => ui.p.rect(r, radius, p.surface.with_alpha(0.5)),
             }
             ui.p.rect(r, radius, p.on_surface.with_alpha(0.03));
         }
     }
+}
+
+/// The blurred wallpaper for the frosted cards; `None` while the wallpaper
+/// moves (Wallpaper Engine, a video): a still picture of it, or of the one
+/// under it, would show behind the card as a second wallpaper.
+fn still_backdrop(ui: &Ui) -> Option<(u32, std::sync::Arc<norbanner_shell::icons::IconImage>)> {
+    crate::ui::still_wallpaper(ui.config, ui.state)
+        .then(|| ui.state.backdrop.clone())
+        .flatten()
 }
 
 /// Liquid glass: the wallpaper seen through the card slightly magnified,
@@ -1033,10 +1081,12 @@ pub(super) fn liquid_glass(ui: &mut Ui, r: Rect, radius: f32, bounds: Rect) {
     // What is behind, as fresh as it gets: the sharp picture when there is
     // one (with a screen sample it is the capture itself, so it matches the
     // screen), the blurred copy as the fallback.
-    let live = if let Some((g, i)) = ui.state.wallpaper.clone() {
+    let live = if !crate::ui::still_wallpaper(ui.config, ui.state) {
+        None
+    } else if let Some((g, i)) = ui.state.wallpaper.clone() {
         Some((false, g, i))
     } else {
-        ui.state.backdrop.clone().map(|(g, i)| (true, g, i))
+        still_backdrop(ui).map(|(g, i)| (true, g, i))
     };
     match live {
         Some((true, generation, image)) => {
@@ -1051,11 +1101,13 @@ pub(super) fn liquid_glass(ui: &mut Ui, r: Rect, radius: f32, bounds: Rect) {
             // rim band that does not line up with the middle.
             ui.p.image_window(key, &image, lens, r, radius);
         }
-        None => ui.p.rect(r, radius, ui.pal.surface_container.fade(0.5)),
+        // A moving wallpaper shows through live, under a veil of the theme's
+        // colour so the words on it read.
+        None => ui.p.rect(r, radius, ui.pal.surface.with_alpha(0.3)),
     }
     // A little frost and the glass's own faint tint: the least of it, so the
     // refracted picture stays the star.
-    if let Some((generation, image)) = ui.state.backdrop.clone() {
+    if let Some((generation, image)) = still_backdrop(ui) {
         let key = state::image_key(&format!("desk-glass:{generation}"));
         ui.p.faded(0.07, |painter| {
             painter.image_window(key, &image, bounds, r, radius)
@@ -1109,13 +1161,17 @@ pub(super) fn liquid_glass(ui: &mut Ui, r: Rect, radius: f32, bounds: Rect) {
 
 /// Draws a clock. Returns the only part of it the wallpaper's subject may
 /// cover, when that is not all of it.
-fn clock(ui: &mut Ui, widget: &Widget, r: Rect) -> Option<Rect> {
+fn clock(ui: &mut Ui, widget: &Widget, r: Rect, bounds: Rect) -> Option<Rect> {
     let c = ui.state.clock;
     let twelve = ui.config.services.use_twelve_hour_clock;
     let (main, _, _) = accent(ui, widget);
     let p = *ui.pal;
     if widget.style == "huge" {
         return Some(crate::modules::clocks::huge(ui, widget, r, main));
+    }
+    if widget.style == "liquid" {
+        crate::modules::clocks::liquid(ui, widget, r, bounds);
+        return None;
     }
     if crate::modules::clocks::draw(ui, widget, r, main) {
         return None;
@@ -2080,78 +2136,202 @@ pub(crate) fn music_front_at(ui: &mut Ui, widget: &Widget, card: Rect, r: Rect, 
     }
 }
 
-/// Drip: a melting glass card, the cover on top, the names, the progress
-/// and the controls under it; its drips fall to the bottom of the screen
-/// (see `drip`).
+/// Drip: a card of dark liquid glass with the cover inside it, the names,
+/// the progress and the controls at its foot; its drips fall to the bottom
+/// of the screen (see `drip`).
 fn music_drip(ui: &mut Ui, widget: &Widget, card: Rect) {
     let t = *ui.t;
-    let p = *ui.pal;
-    let (main, on_main, _) = accent(ui, widget);
+    let (main, _, _) = accent(ui, widget);
     let main = if widget.color == "primary" {
         ui.state.cover_color.unwrap_or(main)
     } else {
         main
     };
-    let body = crate::modules::drip::body(ui, widget, card, main);
     let track = ui.state.media.clone();
     let track = track.as_ref();
+    let cover = widget.shows("cover").then(|| art_key(track));
+    let body = crate::modules::drip::body(ui, widget, card, main, cover);
+    let white = |a: f32| Color::rgba(1.0, 1.0, 1.0, a);
+    // Light of the glass' colour, for what is lit on it.
+    let glow = Color::rgba(
+        0.35 + main.r * 0.65,
+        0.35 + main.g * 0.65,
+        0.35 + main.b * 0.65,
+        1.0,
+    );
     let (title, artist) = title_and_artist(track);
-    let inner = body.inset((card.w * 0.075).max(t.spacing.medium));
-    let gap = t.spacing.medium;
-    let controls_h = if widget.shows("controls") {
-        (inner.w * 0.16).clamp(28.0, 42.0)
-    } else {
-        0.0
-    };
-    let title_h = if widget.shows("title") {
-        t.font.normal * 1.5
-    } else {
-        0.0
-    };
-    let artist_h = if widget.shows("artist") {
-        t.font.smaller * 1.5
-    } else {
-        0.0
-    };
-    let progress_h = 4.0 + t.spacing.small + time_size(ui, inner.w) * 1.4;
-    let side = (inner.h - title_h - artist_h - progress_h - controls_h - gap * 3.0)
-        .min(inner.w)
-        .max(0.0);
-    let cover = Rect::new(inner.x + (inner.w - side) / 2.0, inner.y, side, side);
-    if side > 8.0 {
-        cover_art(ui, track, cover, t.rounding.medium, main);
+    let pad = body.w * 0.085;
+    let r = Rect::new(body.x + pad, body.y, body.w - pad * 2.0, body.h - pad);
+    // From the foot up, each part as big as the card is wide.
+    let mut bottom = r.bottom();
+    if widget.shows("controls") {
+        let h = (r.w * 0.2).clamp(34.0, 76.0);
+        drip_controls(ui, track, Rect::new(r.x, bottom - h, r.w, h), glow);
+        bottom -= h + r.w * 0.05;
     }
-    let mut y = cover.bottom() + gap;
-    if title_h > 0.0 {
+    let (position, duration) = position_of(track);
+    if widget.shows("time") && duration > 0.0 {
+        let size = time_size(ui, r.w);
+        let style = TextStyle::new(size).weight(500.0);
+        let h = size * 1.4;
+        let at = Rect::new(r.x, bottom - h, r.w, h);
+        ui.p.text(&format_time(position), at, style, white(0.82));
+        let total = format_time(duration);
+        let (tw, _) = ui.p.measure(&total, style);
         ui.p.text(
-            &title,
-            Rect::new(inner.x, y, inner.w, title_h),
-            TextStyle::new(t.font.normal)
-                .weight(700.0)
-                .face(&widget.font),
-            p.on_surface,
+            &total,
+            Rect::new(r.right() - tw - 1.0, at.y, tw + 2.0, h),
+            style,
+            white(0.82),
         );
-        y += title_h;
+        bottom -= h + t.spacing.small;
     }
-    if artist_h > 0.0 {
+    if widget.shows("progress") && duration > 0.0 {
+        let thick = (r.w * 0.016).clamp(3.0, 7.0);
+        let done = (position / duration).clamp(0.0, 1.0);
+        let knob = thick * 1.25;
+        let bar = Rect::new(r.x, bottom - knob - thick / 2.0, r.w, thick);
+        ui.p.rect(bar, thick / 2.0, white(0.18));
+        let lit = Rect::new(bar.x, bar.y, (bar.w * done).max(thick), thick);
+        ui.p.glow(lit, thick / 2.0, glow.with_alpha(0.55), thick * 1.6);
+        ui.p.rect(lit, thick / 2.0, white(0.97));
+        let (kx, ky) = (
+            (bar.x + bar.w * done).clamp(bar.x + knob, bar.right() - knob),
+            bar.y + thick / 2.0,
+        );
+        let dot = Rect::new(kx - knob, ky - knob, knob * 2.0, knob * 2.0);
+        ui.p.glow(dot, knob, glow.with_alpha(0.95), knob * 2.4);
+        ui.p.circle(kx, ky, knob, white(1.0));
+        bottom -= knob * 2.0 + r.w * 0.04;
+    }
+    if widget.shows("artist") {
+        let size = (r.w * 0.066).clamp(t.font.smaller, t.font.large * 1.4);
+        let h = size * 1.4;
         ui.p.text(
             &artist,
-            Rect::new(inner.x, y, inner.w, artist_h),
-            TextStyle::new(t.font.smaller).weight(500.0),
-            p.on_surface_variant,
+            Rect::new(r.x, bottom - h, r.w, h),
+            TextStyle::new(size).weight(450.0),
+            white(0.76),
         );
-        y += artist_h;
+        bottom -= h;
     }
-    progress_line(
-        ui,
-        widget,
-        track,
-        Rect::new(inner.x, y + gap * 0.5, inner.w, progress_h),
-        main,
+    if widget.shows("title") {
+        // Large, and smaller for a long name before it is cut.
+        let most = (r.w * 0.105).clamp(t.font.normal, t.font.large * 2.4);
+        let style = |size: f32| TextStyle::new(size).weight(800.0).face(&widget.font);
+        let (tw, _) = ui.p.measure(&title, style(most));
+        let size = (most * (r.w / tw.max(1.0)).min(1.0)).max(most * 0.68);
+        let h = most * 1.35;
+        let at = Rect::new(r.x, bottom - h, r.w, h);
+        let shade = Rect::new(at.x, at.y + 1.5, at.w, at.h);
+        ui.p.text(&title, shade, style(size), Color::rgba(0.0, 0.0, 0.0, 0.5));
+        ui.p.text(&title, at, style(size), white(1.0));
+    }
+}
+
+/// The drip card's controls: shuffle and repeat at the ends, as the song's
+/// player has them, and a ring of light around play.
+fn drip_controls(ui: &mut Ui, track: Option<&crate::media::Track>, row: Rect, glow: Color) {
+    let (cx, cy) = row.center();
+    let white = |a: f32| Color::rgba(1.0, 1.0, 1.0, a);
+    let half = row.h / 2.0;
+    let ring = Rect::new(cx - half, cy - half, row.h, row.h);
+    let can = track.is_some_and(|t| t.toggle);
+    ui.p.glow(
+        ring,
+        half,
+        glow.with_alpha(if can { 0.6 } else { 0.2 }),
+        row.h * 0.28,
     );
-    if controls_h > 0.0 {
-        let row = Rect::new(inner.x, inner.bottom() - controls_h, inner.w, controls_h);
-        trio(ui, track, row, main, on_main, p.on_surface);
+    ui.p.rect_vgradient(
+        ring,
+        half,
+        Color::rgba(glow.r * 0.06, glow.g * 0.06, glow.b * 0.06, 0.95),
+        Color::rgba(glow.r * 0.28, glow.g * 0.28, glow.b * 0.28, 0.95),
+    );
+    ui.p.outline(
+        ring,
+        half,
+        (row.h * 0.028).max(1.2),
+        glow.with_alpha(if can { 0.95 } else { 0.4 }),
+    );
+    let glyph = if track.is_some_and(|t| t.playing) {
+        icons::PAUSE
+    } else {
+        icons::PLAY_ARROW
+    };
+    if can {
+        ui.icon_button(
+            ring,
+            glyph,
+            row.h * 0.56,
+            1.0,
+            None,
+            white(1.0),
+            Action::Media(Control::PlayPause),
+        );
+    } else {
+        ui.p.icon(glyph, cx, cy, row.h * 0.56, 1.0, white(0.4));
+    }
+    let shuffle = track.and_then(|t| t.shuffle);
+    let repeat = track.and_then(|t| t.repeat);
+    let side = row.h * 0.62;
+    let end = row.w / 2.0 - side * 0.32;
+    let near = (row.w * 0.262).max(half + side * 0.45);
+    let lit = |on: bool| if on { glow } else { glow.with_alpha(0.55) };
+    for (dx, glyph, size, control, ink) in [
+        (
+            -near,
+            icons::SKIP_PREVIOUS,
+            0.95,
+            track
+                .is_some_and(|t| t.previous)
+                .then_some(Control::Previous),
+            white(0.95),
+        ),
+        (
+            near,
+            icons::SKIP_NEXT,
+            0.95,
+            track.is_some_and(|t| t.next).then_some(Control::Next),
+            white(0.95),
+        ),
+        (
+            -end,
+            icons::SHUFFLE,
+            0.62,
+            shuffle.map(|_| Control::Shuffle),
+            lit(shuffle == Some(true)),
+        ),
+        (
+            end,
+            if repeat == Some(crate::media::Repeat::One) {
+                icons::REPEAT_ONE
+            } else {
+                icons::REPEAT
+            },
+            0.62,
+            repeat.map(|_| Control::Repeat),
+            lit(repeat.is_some_and(|r| r != crate::media::Repeat::Off)),
+        ),
+    ] {
+        let at = Rect::new(cx + dx - side / 2.0, cy - side / 2.0, side, side);
+        match control {
+            Some(control) => {
+                ui.icon_button(
+                    at,
+                    glyph,
+                    side * size,
+                    1.0,
+                    None,
+                    ink,
+                    Action::Media(control),
+                );
+            }
+            None => {
+                ui.p.icon(glyph, cx + dx, cy, side * size, 1.0, white(0.25));
+            }
+        }
     }
 }
 
@@ -4104,6 +4284,15 @@ fn palette_for(
     }
     if !on_wallpaper {
         return theme;
+    }
+    // What moves under it may be anything: the glass's veil is the theme's,
+    // and with no card the letters are light, as the icons' names.
+    if !crate::ui::still_wallpaper(ui.config, ui.state) {
+        return if widget.background == "liquid" {
+            theme
+        } else {
+            dark_p
+        };
     }
     match backdrop_luma(ui, bounds, r) {
         Some(l) if l < 0.55 => dark_p,
