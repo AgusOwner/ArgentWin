@@ -51,6 +51,8 @@ pub struct Ctx<'a> {
     pub palette: Palette,
     /// The liquid glass theme's tint and colour, while it is on.
     pub glass: Option<(f32, norbanner_theme::Color)>,
+    /// The desktop moves: the glass shows it live.
+    pub moving: bool,
     /// The rounding scale every corner's radius is multiplied by.
     pub rounding: f32,
 }
@@ -80,6 +82,7 @@ pub fn show_entries(ctx: Ctx, owner: HWND, x: i32, y: i32, entries: &[Entry]) ->
         Look {
             palette: ctx.palette,
             glass: ctx.glass,
+            moving: ctx.moving,
             rounding: ctx.rounding,
         },
         &mut |_| Vec::new(),
@@ -222,6 +225,7 @@ pub fn show_shell(
             Look {
                 palette: ctx.palette,
                 glass: ctx.glass,
+                moving: ctx.moving,
                 rounding: ctx.rounding,
             },
             &mut |sub| {
