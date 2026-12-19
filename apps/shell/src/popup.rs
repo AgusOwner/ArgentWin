@@ -100,6 +100,8 @@ struct Level {
     surface: Surface,
     /// What was behind the menu as it opened, for liquid glass.
     behind: Option<Picture>,
+    /// The glass's veil where that shows live instead.
+    veil: f32,
     items: Vec<Node>,
     /// The menu's card on screen, in physical pixels (the window adds the
     /// shadow around it).
@@ -153,6 +155,8 @@ pub struct Look {
     pub palette: Palette,
     /// The liquid glass theme's tint and colour, while it is on.
     pub glass: Option<(f32, norbanner_theme::Color)>,
+    /// The desktop moves: the glass shows it live, not a still picture.
+    pub moving: bool,
 }
 
 /// Shows `items` at the screen point (`x`, `y`) and waits: the chosen
@@ -287,7 +291,8 @@ impl Menu<'_> {
                 return None;
             }
         };
-        let behind = self.look.glass.and_then(|_| {
+        let live = crate::ui::live_veil(self.look.moving, card);
+        let behind = self.look.glass.filter(|_| live.is_none()).and_then(|_| {
             let image = norbanner_shell::wallpaper::snapshot(RECT {
                 left: left - margin,
                 top: top - margin,
@@ -300,6 +305,8 @@ impl Menu<'_> {
             hwnd,
             surface,
             behind,
+            // Icons may be under it: always the stronger one.
+            veil: live.map_or(0.0, |_| crate::ui::VEIL_APP),
             items,
             card,
             scale,
@@ -378,6 +385,7 @@ fn draw(gpu: &Gpu, look: Look, level: &mut Level) {
         let look = Liquid {
             wallpaper: None,
             behind: level.behind.clone(),
+            veil: level.veil,
             ..crate::ui::liquid(tint, colour)
         };
         (look, colour)

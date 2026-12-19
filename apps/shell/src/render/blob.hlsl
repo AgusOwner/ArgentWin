@@ -8,7 +8,7 @@ cbuffer Scene : register(b0)
     float4 params;       // hole radius, smoothing, shadow size, shadow alpha
     float4 surfaceColor; // premultiplied
     float4 shadowColor;  // straight rgb
-    float4 counts;       // x: blob count, y: outline width (px)
+    float4 counts;       // x: blob count, y: outline width (px), z: how much the frame shares the glass of an open panel (0-1)
     float4 glass;        // x: wallpaper behind (0/1), y: tint over it
     float4 cover;        // wallpaper uv = pixel * xy + zw
     float4 outlineColor; // straight rgb, a = strength (0: none)
@@ -18,7 +18,8 @@ cbuffer Scene : register(b0)
     float4 liquidTint;   // x: tint 0-1, y: dark theme (0/1), z: opacity, w: lone lens (0/1)
     float4 behindCover;  // behind uv = pixel * xy + zw
     float4 liquidHas;    // x: sharp wallpaper, y: picture of what is behind, z: how much the frame tints, w: the frame is only its edge (0/1)
-    float4 liquidFrame;  // x: how much the theme's colour fills the frame (0-1), y: a lone pane, z: a lone pane without an edge (0/1)
+    float4 liquidFrame;  // x: how much the theme's colour fills the frame (0-1), y: the frame blurs what is behind (0/1), z: a window fills the hole (0/1), w: the veil of a panel that shows live what is behind it (0: none does)
+    float4 corners[4];   // the colour beside each corner of the hole, as it shows on the screen: straight rgb, a: known (0/1); top left, top right, bottom left, bottom right
     float4 blobs[24];    // x, y, w, h
     float4 blobRadii[24];// radius in x
 };
@@ -60,21 +61,32 @@ float squareCorner(float2 p)
         return 0.0;
     float square = roundedBox(p, inner, 0.0);
     float hole = roundedBox(p, inner, params.x);
-    return saturate(0.5 - square) * smoothstep(-0.5, 0.5, hole);
+    // Without a picture of the wallpaper to put there it is the theme's
+    // colour, dark triangles on a bare desktop: only over such a window.
+    float there = max(max(liquidHas.x, glass.x), liquidFrame.z);
+    return saturate(0.5 - square) * smoothstep(-0.5, 0.5, hole) * there;
+}
+
+// The colour the screen has beside the hole's corner nearest to `p`.
+float4 beside(float2 p)
+{
+    float2 middle = inner.xy + inner.zw * 0.5;
+    return corners[(p.x > middle.x ? 1 : 0) + (p.y > middle.y ? 2 : 0)];
 }
 
 // `c` (premultiplied) over something opaque where `corner` says, so nothing
-// behind the shell shows there: the wallpaper, or the surface's colour
-// without one.
+// behind the shell shows there: the wallpaper; without a picture of it, the
+// colour beside it on the screen, or the surface's.
 float4 backed(float4 c, float2 p, float corner, bool hasWallpaper)
 {
     float gap = (1.0 - c.a) * corner;
     if (gap <= 0.0)
         return c;
     float3 tint = surfaceColor.a > 0.0 ? surfaceColor.rgb / surfaceColor.a : surfaceColor.rgb;
+    float4 near = beside(p);
     float3 under = hasWallpaper
         ? wallpaper.SampleLevel(linearClamp, p * cover.xy + cover.zw, 0.0).rgb
-        : tint;
+        : (near.a > 0.5 ? near.rgb : tint);
     return float4(c.rgb + under * gap, c.a + gap);
 }
 
@@ -163,6 +175,15 @@ float carried(float2 p, float hole)
     return (1.0 - smoothstep(-4.0, params.y + 8.0, d)) * (1.0 - smoothstep(10.0, 40.0, hole));
 }
 
+// 1 where a drawer makes the surface's edge, 0 where it is only the frame's
+// own, around the windows; `d` is the whole surface's distance.
+float drawn(float2 p, float d)
+{
+    if (inner.z <= 0.0 || inner.w <= 0.0)
+        return 1.0;
+    return smoothstep(0.0, 6.0, -roundedBox(p, inner, params.x) - d);
+}
+
 // What is behind (`a` of it) with the tint and the solid colour of one kind
 // of glass over it: a drawer's or the frame's. Premultiplied.
 float4 toned(float3 seen, float a, float clash, float carries, float bare, float solid, float3 ink)
@@ -205,13 +226,24 @@ float4 liquidGlass(float2 p, float d)
     float travel = (pow(flank, 0.25) * bezel * 0.5 + liquid.z) * tan(bend);
 
     float hole = (inner.z > 0.0 && inner.w > 0.0) ? roundedBox(p, inner, params.x) : -1.0e4;
-    float within = smoothstep(3.0, -3.0, hole);
+    // A clear frame is no glass at all but for its edge.
+    float clear = liquidHas.w * (1.0 - liquidTint.w);
+    // A clear frame has no glass to carry a drawer's on with: there it would
+    // be a stain on the bar, so the drawer ends on the windows' line.
+    float within = lerp(smoothstep(3.0, -3.0, hole), smoothstep(0.5, -0.5, hole), clear) * drawn(p, d);
     // 1 on a drawer, 0 on the frame, between them where they meet.
-    float panel = max(within, carried(p, hole) * liquidHas.y);
+    float panel = max(within, carried(p, hole) * max(liquidHas.y, step(0.001, liquidFrame.w)) * (1.0 - clear));
     // Never the picture of the windows where a window's square corner is.
     float corner = squareCorner(p);
     float window = liquidHas.y * max(panel, 1.0 - liquidHas.x) * (1.0 - corner);
     float blur = liquid.w * lerp(0.3, 1.0, x) * lerp(0.4, 1.0, liquidHas.y * panel);
+    // The frame and the bar are one flat sheet from the screen's edge to the
+    // windows: no bevel along them, only the line around the windows.
+    // Only drawers and lone panes are thick.
+    float raised = max(panel * drawn(p, d), liquidTint.w);
+    float frosted = liquidFrame.y * (1.0 - max(panel, liquidTint.w));
+    travel *= raised;
+    blur = lerp(lerp(liquid.w * 0.4, blur, raised), liquid.w * 3.0, frosted);
     // Each colour bends a little differently: a hint of a prism at the rim.
     float3 seen;
     [branch]
@@ -233,6 +265,7 @@ float4 liquidGlass(float2 p, float d)
     // Not a live hole either where a window's square corner is: the
     // wallpaper's picture covers it.
     live = lerp(live, liquidHas.x, corner);
+    live = lerp(live, liquidHas.x, frosted);
     // What is behind, close to the ink's brightness or not.
     float3 wide = window > 0.5
         ? behind.SampleLevel(linearClamp, unframed(p, 32.0) * behindCover.xy + behindCover.zw, 5.0).rgb
@@ -242,22 +275,38 @@ float4 liquidGlass(float2 p, float d)
     bool dark = liquidTint.y > 0.5;
     float clash = dark ? smoothstep(0.2, 0.75, luma) : 1.0 - smoothstep(0.25, 0.8, luma);
     float3 ink = dark ? surfaceColor.rgb * 0.6 : lerp(surfaceColor.rgb, float3(1.0, 1.0, 1.0), 0.6);
-    // A clear frame is no glass at all but for its edge.
-    float clear = liquidHas.w * (1.0 - liquidTint.w);
     float bare = clear * (1.0 - panel) * (1.0 - corner);
     // Each kind of glass whole, then one over into the other: mixing their
     // parts instead leaves a pale line where they meet.
     float lone = liquidTint.w;
     float4 result = toned(seen, lerp(live, 1.0, liquidHas.y), clash, max(liquidHas.y, lone),
-        0.0, liquidFrame.y * lone, ink);
+        0.0, 0.0, ink);
+    // A panel with no picture behind it lets everything through live, as it
+    // moves, under a veil its words read on.
+    float veiled = liquidFrame.w * (1.0 - lone);
+    result = float4(ink * veiled, veiled) + result * (1.0 - veiled);
     [branch]
     if (panel < 0.999)
     {
         // The frame and the bar as solid as asked for.
         float4 frame = toned(seen, live, clash, lone, clear,
-            lerp(liquidFrame.x, liquidFrame.y, lone), ink);
-        result = lerp(frame, result, panel);
+            liquidFrame.x * (1.0 - lone), ink);
+        // A moving wallpaper has no picture to blur or to judge the words
+        // by: a light veil of the theme's colour stands for the glass.
+        float veil = (1.0 - liquidHas.x) * (1.0 - clear) * lerp(0.22, 0.45, liquidFrame.y);
+        frame = float4(ink * veil, veil) * (1.0 - frame.a) + frame;
+        // Nothing of a clear frame shows, but over a wallpaper as bright as
+        // its words they get a shade, fading out before the windows.
+        float scrim = bare * clash * 0.55 * smoothstep(0.0, 2.0 * bezel, hole);
+        frame = float4(ink * scrim, scrim) + frame * (1.0 - scrim);
+        // While a panel is open the bar and the frame are of its very glass:
+        // one sheet, with no change of colour where they meet.
+        result = lerp(frame, result, max(panel, counts.z * (1.0 - lone)));
     }
+    // A pane with no picture at all behind it (a moving wallpaper, which
+    // shows through live) keeps its words readable with a veil.
+    float plain = lone * (1.0 - max(liquidHas.x, liquidHas.y)) * max(liquidFrame.w, 0.26);
+    result = float4(ink * plain, plain) + result * (1.0 - plain);
     // A see-through frame still hides the square corners of a maximized
     // window behind its round ones: there the desktop is put back under it.
     [branch]
@@ -267,22 +316,29 @@ float4 liquidGlass(float2 p, float d)
         float3 desk = wallpaper.SampleLevel(linearClamp, p * cover.xy + cover.zw, 0.0).rgb;
         result += float4(desk, 1.0) * wedge * (1.0 - result.a);
     }
-
-    // A pane without an edge: no light, shade or line around it.
-    if (liquidFrame.z * liquidTint.w > 0.5)
-        return result;
+    // Over a moving wallpaper there is no picture to put back: the colour
+    // the frame shows right beside the corner, glass and all.
+    [branch]
+    if (lone < 0.5 && corner > 0.0 && liquidHas.x < 0.5)
+    {
+        float4 near = beside(p);
+        result = lerp(result, float4(near.rgb, 1.0), corner * near.a * (1.0 - panel));
+    }
 
     // Light: a bright hairline on the edge that faces it and on the one
     // opposite, where it leaves the glass, and a soft sheen on the bevel.
     float facing = dot(n, normalize(float2(-0.55, -0.83)));
     float edge = saturate(1.0 - abs(-d - 1.1) / 1.3);
     float glint = edge * (0.16 + 0.84 * pow(abs(facing), 2.5) * (facing > 0.0 ? 1.0 : 0.7));
-    glint = max(glint, edge * 0.4 * bare);
-    float sheen = k4 * (0.05 + 0.2 * facing * facing) * (1.0 - bare);
-    float shine = saturate(glint * 0.85 + sheen);
+    float sheen = k4 * (0.05 + 0.2 * facing * facing);
+    // The windows' frame keeps its line of light, and nothing else.
+    glint = max(glint, edge * 0.4 * (1.0 - raised));
+    // Past a drawer too, where a clear frame ends it, unless they share it.
+    glint = max(glint, saturate(1.0 - abs(hole - 1.1) / 1.3) * 0.4 * clear * (1.0 - counts.z) * smoothstep(2.0, 6.0, -d));
+    float shine = saturate(glint * 0.85 + sheen * raised);
     result = float4(shine, shine, shine, shine) + result * (1.0 - shine);
     // The far side of the bevel, a touch darker: thickness.
-    float shade = saturate(1.0 - abs(x - 0.35) / 0.35) * 0.10 * (dark ? 1.0 : 0.6) * step(0.001, k) * (1.0 - bare);
+    float shade = saturate(1.0 - abs(x - 0.35) / 0.35) * 0.10 * (dark ? 1.0 : 0.6) * step(0.001, k) * raised;
     return float4(result.rgb * (1.0 - shade), result.a + shade * (1.0 - result.a));
 }
 
@@ -300,8 +356,7 @@ float4 ps(VsOut i) : SV_Target
             pane = liquidGlass(p, d);
         float away = saturate(d / max(params.z, 1.0));
         float cast = params.w * (1.0 - away) * (1.0 - away) * step(0.0, d)
-            * (1.0 - liquidHas.w * (1.0 - liquidTint.w))
-            * (1.0 - liquidFrame.z * liquidTint.w);
+            * (1.0 - max(liquidHas.w, liquidFrame.y * (1.0 - drawn(p, d))) * (1.0 - liquidTint.w));
         float4 glassy = pane * inside + float4(shadowColor.rgb * cast, cast) * (1.0 - inside);
         if (neonColor.a > 0.0)
         {

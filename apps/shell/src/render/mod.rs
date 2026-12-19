@@ -5,6 +5,7 @@
 
 mod blob;
 mod fonts;
+pub mod gel;
 mod outline;
 pub mod paint;
 
@@ -65,6 +66,8 @@ pub struct Gpu {
     pub dwrite: IDWriteFactory6,
     pub fonts: Fonts,
     blob: blob::Pipeline,
+    /// The liquid that drips; `None` inside: it could not be made.
+    gel: std::cell::OnceCell<Option<gel::Pipeline>>,
     /// The sharp wallpaper for liquid glass, and its generation.
     wallpaper: RefCell<Option<(u32, ID3D11ShaderResourceView)>>,
     /// What the frame being drawn goes to, for lenses among Direct2D's.
@@ -107,10 +110,25 @@ fn create_device_with(
     ))
 }
 
+/// Waits, up to ten seconds, for a graphics card to draw with.
+pub fn wait_for_hardware() {
+    for _ in 0..20 {
+        if create_device(D3D_DRIVER_TYPE_HARDWARE).is_ok() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
 impl Gpu {
     pub fn new() -> Result<Self> {
         let (d3d, ctx) = create_device(D3D_DRIVER_TYPE_HARDWARE)
-            .or_else(|_| create_device(D3D_DRIVER_TYPE_WARP))
+            .or_else(|error| {
+                norbanner_shell::log::line(&format!(
+                    "no graphics card to draw with ({error:#}); using the processor"
+                ));
+                create_device(D3D_DRIVER_TYPE_WARP)
+            })
             .context("could not create a Direct3D 11 device")?;
         let dxgi: IDXGIDevice = d3d.cast()?;
         // SAFETY: Plain factory and device creation on this thread.
@@ -139,6 +157,7 @@ impl Gpu {
                 dwrite,
                 fonts,
                 blob,
+                gel: std::cell::OnceCell::new(),
                 wallpaper: RefCell::new(None),
                 target: RefCell::new(None),
             })

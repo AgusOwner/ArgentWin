@@ -262,6 +262,11 @@ pub struct Screen {
     surface: Surface,
     /// What was behind the window when a panel opened, for liquid glass.
     behind: Option<Picture>,
+    /// A panel is open and what is behind it was looked at; and whether it
+    /// shows live through the panel (under this veil) instead of as a
+    /// picture.
+    looked: bool,
+    see_live: Option<f32>,
     pub dashboard: Drawer,
     pub launcher: Drawer,
     pub session: Drawer,
@@ -299,6 +304,10 @@ pub struct Screen {
     /// The control centre was just closed by a click on its button: the
     /// pointer still over it does not open it again until it has left.
     pub session_dismissed: bool,
+    /// A maximized window is on this screen.
+    pub filled: bool,
+    /// The screen's colour beside each corner of the windows' hole.
+    pub corners: [[f32; 4]; 4],
     /// The intro or the Game Over covers the screen last frame.
     pub covered: bool,
     pub bar_state: BarState,
@@ -321,7 +330,7 @@ pub struct Screen {
     /// The strips reserved along this monitor's edges.
     pub exclusive: crate::exclusive::Exclusive,
     /// Last frame's surface, in logical pixels, for hit testing.
-    scene: Scene,
+    pub scene: Scene,
     pub placements: Placements,
     pub pointer: Option<(f32, f32)>,
     pub pressed: Option<crate::actions::Action>,
@@ -456,6 +465,8 @@ impl Screen {
             scale,
             surface,
             behind: None,
+            looked: false,
+            see_live: None,
             dashboard: Drawer::default(),
             launcher: Drawer::default(),
             session: Drawer::default(),
@@ -475,6 +486,8 @@ impl Screen {
             dashboard_pinned: false,
             session_pinned: false,
             session_dismissed: false,
+            filled: false,
+            corners: [[0.0; 4]; 4],
             covered: false,
             bar_state: BarState::default(),
             dash_state: DashState::default(),
@@ -1191,7 +1204,8 @@ impl Screen {
         };
         let surface = palette.surface.with_alpha(surface_alpha);
         let mut glass = crate::ui::glass(config, palette);
-        self.look_behind(gpu, glass.is_some());
+        let moving = crate::ui::desktop_moves(config, state);
+        self.look_behind(gpu, glass.is_some(), moving);
         if let Some((look, _)) = &mut glass
             && crate::ui::still_wallpaper(config, state)
         {
@@ -1250,8 +1264,17 @@ impl Screen {
             neon: norbanner_theme::Color::rgba(0.0, 0.0, 0.0, 0.0),
             neon_width: 0.0,
             neon_reach: 0.0,
+            filled: self.filled,
+            corners: self.corners,
             liquid: glass.as_ref().map(|(look, _)| Liquid {
                 behind: self.behind.clone(),
+                veil: self.see_live.unwrap_or(0.0),
+                // A frame the user wants solid stays so.
+                shared: if look.solid < 0.95 {
+                    self.openness()
+                } else {
+                    0.0
+                },
                 bezel: look.bezel * s,
                 depth: look.depth * s,
                 blur: look.blur * s,
@@ -1554,10 +1577,32 @@ impl Screen {
     /// Takes a picture of what is behind the window as a panel starts to
     /// open, before any of it shows, and drops it once all are closed. The
     /// lyrics and the update bubble stay for long: they are clear glass
-    /// instead of an old picture.
-    fn look_behind(&mut self, gpu: &Gpu, liquid: bool) {
+    /// instead of an old picture. Over anything that may move (the wallpaper,
+    /// an app) every panel shows it live: a picture would stand still.
+    fn look_behind(&mut self, gpu: &Gpu, liquid: bool, moving: bool) {
+        let panel = self.open_panels().next().map(|p| p.content);
+        let Some(panel) = panel.filter(|_| liquid && !self.is_fullscreen) else {
+            self.behind = None;
+            self.looked = false;
+            self.see_live = None;
+            return;
+        };
+        if !self.looked {
+            self.looked = true;
+            self.see_live = crate::ui::live_veil(moving, self.settled(panel));
+        }
+        if self.see_live.is_some() {
+            self.behind = None;
+        } else if self.behind.is_none() {
+            self.behind = norbanner_shell::wallpaper::snapshot(self.rect)
+                .and_then(|image| gpu.picture(&image, image.width, image.height));
+        }
+    }
+
+    /// The panels that show now, closing ones too.
+    fn open_panels(&self) -> impl Iterator<Item = &Placement> {
         let p = &self.placements;
-        let panel = [
+        [
             &p.dashboard,
             &p.launcher,
             &p.session,
@@ -1571,13 +1616,54 @@ impl Screen {
             &p.folder,
             &p.keyboard,
         ]
-        .iter()
-        .any(|p| p.blob.is_some());
-        if !liquid || !panel || self.is_fullscreen {
-            self.behind = None;
-        } else if self.behind.is_none() {
-            self.behind = norbanner_shell::wallpaper::snapshot(self.rect)
-                .and_then(|image| gpu.picture(&image, image.width, image.height));
+        .into_iter()
+        .filter(|p| p.blob.is_some())
+    }
+
+    /// How far out the panel that is most open is, 0 to 1.
+    fn openness(&self) -> f32 {
+        self.open_panels()
+            .filter(|p| p.content.w > 1.0 && p.content.h > 1.0)
+            .map(|p| (p.clip.w * p.clip.h) / (p.content.w * p.content.h))
+            .fold(0.0, f32::max)
+            .clamp(0.0, 1.0)
+    }
+
+    /// Where the open panels show live what is behind them, in logical
+    /// pixels: the desktop keeps its icons and widgets out of there, so
+    /// their words do not mix with the panel's.
+    pub fn see_through(&self) -> Vec<Rect> {
+        if self.see_live.is_none() {
+            return Vec::new();
+        }
+        let inner = self.scene.inner;
+        self.open_panels()
+            .filter_map(|p| p.blob)
+            .filter_map(|blob| {
+                let r = blob.rect;
+                let (x, y) = (r.x.max(inner.x), r.y.max(inner.y));
+                let (w, h) = (
+                    r.right().min(inner.right()) - x,
+                    r.bottom().min(inner.bottom()) - y,
+                );
+                (w > 1.0 && h > 1.0).then(|| Rect::new(x, y, w, h))
+            })
+            .collect()
+    }
+
+    /// Where a panel that is still coming out of the frame ends up, in screen
+    /// pixels.
+    fn settled(&self, panel: Rect) -> RECT {
+        let inner = self.scene.inner;
+        let (w, h) = (panel.w.min(inner.w), panel.h.min(inner.h));
+        let x = panel.x.clamp(inner.x, (inner.right() - w).max(inner.x));
+        let y = panel.y.clamp(inner.y, (inner.bottom() - h).max(inner.y));
+        let at = Rect::new(x, y, w, h).scale(self.scale);
+        RECT {
+            left: self.rect.left + at.x as i32,
+            top: self.rect.top + at.y as i32,
+            right: self.rect.left + at.right() as i32,
+            bottom: self.rect.top + at.bottom() as i32,
         }
     }
 
