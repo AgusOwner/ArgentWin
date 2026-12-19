@@ -88,6 +88,9 @@ pub struct DesktopLayer {
     pub icons: Vec<(String, Rect)>,
     /// Where each category box was drawn: its category and rectangle.
     pub fences: Vec<(String, Rect)>,
+    /// Where a panel of clear glass is over this layer: only the wallpaper
+    /// shows there.
+    pub under_glass: Vec<Rect>,
     pub pointer: Option<(f32, f32)>,
     pub pressed: Option<crate::actions::Action>,
     pub drag: Option<Drag>,
@@ -155,6 +158,7 @@ impl DesktopLayer {
             placed: Vec::new(),
             icons: Vec::new(),
             fences: Vec::new(),
+            under_glass: Vec::new(),
             pointer: None,
             pressed: None,
             drag: None,
@@ -373,6 +377,7 @@ impl DesktopLayer {
         let mut search = Cover {
             stop: self.hwnd,
             work,
+            touch: false,
             covered: false,
             pid: unsafe { GetCurrentProcessId() },
             by: String::new(),
@@ -441,10 +446,31 @@ impl Drop for DesktopLayer {
     }
 }
 
+/// Whether an application's window shows in any of `rect` (screen pixels),
+/// and not only the desktop.
+pub fn app_in(rect: RECT) -> bool {
+    let mut search = Cover {
+        stop: HWND::default(),
+        work: rect,
+        touch: true,
+        covered: false,
+        // SAFETY: Plain query.
+        pid: unsafe { GetCurrentProcessId() },
+        by: String::new(),
+    };
+    // SAFETY: The callback only reads windows; `search` outlives it.
+    unsafe {
+        let _ = EnumWindows(Some(cover_proc), LPARAM(&raw mut search as isize));
+    }
+    search.covered
+}
+
 struct Cover {
     /// Our desktop window: windows behind it do not cover it.
     stop: HWND,
     work: RECT,
+    /// Being over part of `work` is enough, instead of over all of it.
+    touch: bool,
     covered: bool,
     pid: u32,
     /// The window's class that covers it, for the log.
@@ -513,11 +539,15 @@ unsafe extern "system" fn cover_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         }
         let w = search.work;
         // A few pixels of slack: maximized windows overhang their border.
-        if r.left <= w.left + 8
-            && r.top <= w.top + 8
-            && r.right >= w.right - 8
-            && r.bottom >= w.bottom - 8
-        {
+        let over = if search.touch {
+            r.left + 8 < w.right && r.right - 8 > w.left && r.top < w.bottom && r.bottom - 8 > w.top
+        } else {
+            r.left <= w.left + 8
+                && r.top <= w.top + 8
+                && r.right >= w.right - 8
+                && r.bottom >= w.bottom - 8
+        };
+        if over {
             // The desktop itself, or a wallpaper program's window (Wallpaper
             // Engine, Lively): those are the wallpaper, not an app on top.
             let class = class_of(hwnd);

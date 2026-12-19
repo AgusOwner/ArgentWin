@@ -86,7 +86,7 @@ fn next(slow: u32, load: f32) -> u32 {
 }
 
 /// The processor time this process has used.
-fn cpu_time() -> Duration {
+pub fn cpu_time() -> Duration {
     let [mut made, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
     // SAFETY: Out-pointers are valid locals; the handle is our own.
     let read = unsafe {
