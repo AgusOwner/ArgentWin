@@ -15,7 +15,16 @@ use norbanner_config::Widget;
 use norbanner_core::geom::Rect;
 use norbanner_theme::Color;
 
-use crate::{actions::Action, icons, render::paint::TextStyle, strings::word, ui::Ui};
+use crate::{
+    actions::Action,
+    icons,
+    render::{
+        gel,
+        paint::{TextStyle, turned_point},
+    },
+    strings::word,
+    ui::Ui,
+};
 
 /// How high the liquid can rise, as a share of the screen's height.
 pub const MAX_LEVEL: f32 = 0.85;
@@ -113,60 +122,75 @@ fn smooth(x: f32) -> f32 {
 
 /// One drip hanging from the card.
 struct Drip {
-    x: f32,
-    /// Half its width.
-    half: f32,
-    /// How far it hangs below the card's body now.
-    len: f32,
-    /// Where its drops leave from.
+    /// How it looks now.
+    shape: gel::Drip,
+    /// Where its drops leave from, and their radius.
     tip: f32,
+    drop: f32,
     /// Seconds since its last drop left.
     since: f32,
 }
 
-/// Where each drip hangs: across the card (0–1), half its width (share of
-/// the card's width) and its longest (share of the card's height).
-const SPOTS: [(f32, f32, f32); 5] = [
-    (0.22, 0.085, 0.17),
-    (0.37, 0.055, 0.1),
-    (0.52, 0.075, 0.21),
-    (0.67, 0.05, 0.09),
-    (0.8, 0.075, 0.15),
+/// Where each drip hangs: across the card (0–1), the radius of the bulb at
+/// its end (share of the card's width) and its longest (share of the
+/// widget's height). Uneven, as liquid is.
+const SPOTS: [(f32, f32, f32); 4] = [
+    (0.2, 0.046, 0.085),
+    (0.47, 0.05, 0.15),
+    (0.645, 0.033, 0.1),
+    (0.795, 0.047, 0.17),
 ];
+
+/// How much of the card, from its foot up, the drips move.
+const FOOT: f32 = 70.0;
 
 /// Share of a drip's cycle spent gathering before its drop lets go.
 const RELEASE: f32 = 0.86;
 
-/// Where the card's body ends; the drips hang under it.
-fn body_bottom(r: Rect) -> f32 {
-    r.y + r.h * 0.76
+/// The card of a drip widget that fills `r`: the drips hang under it, and
+/// its shadow and light need room around.
+fn card_of(r: Rect) -> Rect {
+    let edge = (r.w * 0.035).clamp(6.0, 16.0);
+    Rect::new(r.x + edge, r.y + edge, r.w - edge * 2.0, r.h * 0.79 - edge)
 }
 
 fn drips(widget: &Widget, r: Rect, clock: f32) -> Vec<Drip> {
-    let base = body_bottom(r);
-    let room = r.bottom() - base - 2.0;
+    let card = card_of(r);
+    let base = card.bottom();
     SPOTS
         .iter()
         .enumerate()
-        .map(|(i, &(across, half, longest))| {
+        .map(|(i, &(across, bulb, longest))| {
             let i = i as u32;
             let p = period(&widget.drip) * (0.75 + 0.5 * rnd(i, 1));
             let u = (clock / p + rnd(i, 2)).fract();
-            let long = (r.h * longest).min(room);
-            let short = long * 0.45;
+            let bulb = (card.w * bulb).min(r.h * 0.04);
+            let long = (r.h * longest).max(bulb * 2.2);
+            let short = long * 0.62;
             // Thick liquid: it stretches slowly, faster as its weight
             // wins, lets go, then springs back with a small wobble.
-            let grow = if u < RELEASE {
-                (u / RELEASE).powf(1.8)
+            let (grow, full) = if u < RELEASE {
+                let v = u / RELEASE;
+                (v.powf(2.2), smooth(v))
             } else {
                 let v = (u - RELEASE) / (1.0 - RELEASE);
-                (1.0 - smooth(v * 1.4)) + 0.14 * (v * 3.0 * PI).sin() * (1.0 - v)
+                (
+                    (1.0 - smooth(v * 1.4)) + 0.12 * (v * 3.0 * PI).sin() * (1.0 - v),
+                    0.0,
+                )
             };
+            // The bulb fills, the neck thins; the drop takes what it had.
+            let radius = bulb * (0.8 + 0.2 * full);
+            let len = short + (long - short) * grow;
             Drip {
-                x: r.x + r.w * across,
-                half: r.w * half,
-                len: short + (long - short) * grow,
-                tip: base + long,
+                shape: gel::Drip {
+                    x: card.x + card.w * across,
+                    y: base + len - radius,
+                    bulb: radius,
+                    neck: bulb * (0.72 - 0.22 * grow.clamp(0.0, 1.0)),
+                },
+                tip: base + long - bulb * 0.4,
+                drop: (bulb * 0.5).clamp(2.5, 9.0),
                 since: if u >= RELEASE {
                     u - RELEASE
                 } else {
@@ -177,111 +201,108 @@ fn drips(widget: &Widget, r: Rect, clock: f32) -> Vec<Drip> {
         .collect()
 }
 
-/// How far below the body the card's edge hangs at `x`: the drips, joined
-/// to the body by soft shoulders, and a slow wave between them.
-fn hang(x: f32, drips: &[Drip], r: Rect, clock: f32) -> f32 {
-    let mut most: f32 = 0.0;
-    for d in drips {
-        let u = (x - d.x) / d.half;
-        if u.abs() < 1.0 {
-            most = most.max(d.len * (u * PI / 2.0).cos().powf(0.35));
-        }
-        let shoulder = (x - d.x) / (d.half * 2.4);
-        most = most.max(d.len * 0.22 * (-shoulder * shoulder).exp());
-    }
-    // Nothing hangs at the corners, so they stay round.
-    let rad = (r.w * 0.1).min(30.0);
-    let ends = smooth((x - r.x - rad).min(r.right() - rad - x) / 22.0);
-    (most + 2.0 * (x * 0.045 + clock * 0.7).sin()) * ends
+/// How far a drop has fallen after `since` seconds, and how fast it goes:
+/// it clings for a moment before it lets go.
+fn fall(since: f32) -> (f32, f32) {
+    const CLING: f32 = 0.16;
+    let slow = since.min(CLING);
+    let free = since - slow;
+    let creep = 60.0;
+    (
+        creep * slow + creep * free + 0.5 * GRAVITY * free * free,
+        creep + GRAVITY * free,
+    )
 }
 
-/// The card's outline, clockwise from its top-left corner.
-fn outline(r: Rect, drips: &[Drip], clock: f32) -> Vec<(f32, f32)> {
-    let rad = (r.w * 0.1).min(30.0);
-    let base = body_bottom(r);
-    let mut points = Vec::with_capacity(256);
-    let corner = |points: &mut Vec<(f32, f32)>, cx: f32, cy: f32, from: f32| {
-        for k in 0..=8 {
-            let a = from + k as f32 / 8.0 * PI / 2.0;
-            points.push((cx + rad * a.cos(), cy + rad * a.sin()));
-        }
-    };
-    corner(&mut points, r.x + rad, r.y + rad, PI);
-    corner(&mut points, r.right() - rad, r.y + rad, -PI / 2.0);
-    corner(&mut points, r.right() - rad, base - rad, 0.0);
-    let mut x = r.right() - rad;
-    while x > r.x + rad {
-        points.push((x, base + hang(x, drips, r, clock)));
-        x -= 3.0;
-    }
-    corner(&mut points, r.x + rad, base - rad, PI / 2.0);
-    points
+fn stretch(speed: f32) -> f32 {
+    (speed / 2600.0).min(0.9)
 }
 
-/// The melting card of a drip widget, see-through in the widget's colour
-/// with a light rim. Returns the body, where the player goes.
-pub fn body(ui: &mut Ui, widget: &Widget, r: Rect, main: Color) -> Rect {
-    let p = *ui.pal;
+/// The liquid's colour: `main` as deep, clean glass.
+fn tone(main: Color) -> Color {
+    let top = main.r.max(main.g).max(main.b).max(0.01);
+    let low = main.r.min(main.g).min(main.b);
+    // A pale colour would be milk: what they all share mostly goes.
+    let clean = |v: f32| ((v - low * 0.6) / (top - low * 0.6).max(0.05)).clamp(0.0, 1.0) * 0.95;
+    Color::rgba(clean(main.r), clean(main.g), clean(main.b), 1.0)
+}
+
+/// The melting card of a drip widget, the song's cover inside the glass.
+/// Returns the card, where the player goes.
+pub fn body(ui: &mut Ui, widget: &Widget, r: Rect, main: Color, cover: Option<u64>) -> Rect {
     let clock = ui.state.drip.clock;
-    let drips = drips(widget, r, clock);
-    let shape = outline(r, &drips, clock);
-    let white = |a: f32| Color::rgba(1.0, 1.0, 1.0, a);
-    // A soft shadow, then the glass and the colour, then the rim.
-    let shadow: Vec<(f32, f32)> = shape.iter().map(|&(x, y)| (x + 4.0, y + 8.0)).collect();
-    ui.p.shape(
-        &shadow,
-        Color::rgba(0.0, 0.0, 0.0, 0.0),
-        Color::rgba(0.0, 0.0, 0.0, 0.22),
-        None,
-    );
-    ui.p.shape(
-        &shape,
-        p.surface.with_alpha(0.5),
-        p.surface.with_alpha(0.4),
-        None,
-    );
-    ui.p.shape(
-        &shape,
-        main.with_alpha(0.14),
-        main.with_alpha(0.38),
-        Some((2.0, white(0.6))),
-    );
-    // A shine along the top, as on wet glass.
-    let rad = (r.w * 0.1).min(30.0);
-    ui.p.rect_vgradient(
-        Rect::new(r.x + rad, r.y + 3.0, r.w - rad * 2.0, r.h * 0.12),
-        rad,
-        white(0.1),
-        white(0.0),
-    );
-    // A drop gathering at each tip, about to fall.
-    for d in &drips {
-        let swell = smooth((d.len / (d.tip - body_bottom(r))).clamp(0.0, 1.0) * 1.6 - 0.6);
-        if swell > 0.0 {
-            let y = body_bottom(r) + d.len - d.half * 0.35;
-            ui.p.circle(
-                d.x - d.half * 0.25,
+    let card = card_of(r);
+    let hanging = drips(widget, r, clock);
+    let playing = ui.state.media.as_ref().is_some_and(|t| t.playing);
+    let drops = hanging
+        .iter()
+        .filter(|_| playing)
+        .filter_map(|d| {
+            let (fallen, speed) = fall(d.since);
+            let y = d.tip + fallen;
+            inside(r, y, d.drop, speed).then(|| gel::Drop {
+                x: d.shape.x,
                 y,
-                d.half * 0.18 * swell,
-                white(0.5 * swell),
-            );
+                radius: d.drop,
+                stretch: stretch(speed),
+            })
+        })
+        .collect();
+    let gel = gel::Gel {
+        card: Some(card),
+        radius: card.w * 0.11,
+        bevel: (card.w * 0.045).clamp(8.0, 18.0),
+        color: tone(main),
+        clock,
+        shadow: card.x - r.x + 4.0,
+        drips: hanging.iter().map(|d| d.shape).collect(),
+        drops,
+    };
+    let art = ui.state.media.as_ref().and_then(|t| t.artwork.clone());
+    let cover = cover.zip(art.as_deref());
+    let plain = Color::rgba(0.05, 0.04, 0.08, 0.95);
+    if !gel::ready() {
+        ui.p.rect(card, gel.radius, plain);
+        return card;
+    }
+    // Only its foot and the drips move: the rest is drawn once and kept.
+    let cut = (card.bottom() - FOOT).max(r.y);
+    let upper = ui.p.whole_pixels(Rect::new(r.x, r.y, r.w, cut - r.y));
+    let lower = Rect::new(r.x, upper.bottom(), r.w, r.bottom() - upper.bottom());
+    let still = gel::Gel {
+        clock: 0.0,
+        drips: Vec::new(),
+        drops: Vec::new(),
+        ..gel.clone()
+    };
+    let key = ui.p.keep_key((
+        "drip",
+        cover.map(|(key, _)| key),
+        [r.x, r.y, r.w, r.h, main.r, main.g, main.b].map(f32::to_bits),
+    ));
+    if !ui.p.draw_kept(key, upper) {
+        match ui.p.begin_keep(key, upper) {
+            Some(keep) => {
+                ui.p.gel(&still, cover, upper);
+                ui.p.end_keep(keep);
+                ui.p.draw_kept(key, upper);
+            }
+            // It cannot be kept here (inside a clip).
+            None => {
+                ui.p.gel(&still, cover, upper);
+            }
         }
     }
-    Rect::new(r.x, r.y, r.w, body_bottom(r) - r.y)
+    if !ui.p.gel(&gel, cover, lower) {
+        ui.p.rect(card, gel.radius, plain);
+    }
+    card
 }
 
-/// A falling drop: a tear, rounder at the bottom, stretched by its speed.
-fn tear(x: f32, y: f32, size: f32, speed: f32) -> Vec<(f32, f32)> {
-    let stretch = 1.0 + (speed / 2500.0).min(0.8);
-    (0..24)
-        .map(|k| {
-            let a = k as f32 / 24.0 * TAU;
-            (
-                x + size * 1.15 * a.sin() * (a / 2.0).sin(),
-                y - size * 1.4 * stretch * a.cos(),
-            )
-        })
-        .collect()
+/// Whether a drop at `y` is still the widget's to draw: past its end it is
+/// the desktop's.
+fn inside(r: Rect, y: f32, radius: f32, speed: f32) -> bool {
+    y + radius * (2.0 + stretch(speed)) < r.bottom()
 }
 
 /// The liquid at the bottom of a screen and the drops falling into it,
@@ -290,6 +311,7 @@ pub fn pool(ui: &mut Ui, bounds: Rect, screen: u32, sources: &[(Rect, &Widget)])
     let level = ui.state.drip.level(screen);
     let clock = ui.state.drip.clock;
     let main = ui.state.cover_color.unwrap_or(ui.pal.primary);
+    let glass = tone(main);
     let white = |a: f32| Color::rgba(1.0, 1.0, 1.0, a);
     let playing = ui.state.media.as_ref().is_some_and(|t| t.playing);
 
@@ -310,19 +332,26 @@ pub fn pool(ui: &mut Ui, bounds: Rect, screen: u32, sources: &[(Rect, &Widget)])
     if playing {
         for (r, widget) in sources {
             for d in drips(widget, *r, clock) {
-                let floor = still(d.x);
-                if d.tip >= floor - 2.0 {
+                // A widget turned in depth lets go where it is seen to.
+                let (x, tip) = turned_point(*r, widget.tilt, widget.tilt_y, (d.shape.x, d.tip));
+                let floor = still(x);
+                if tip >= floor - 2.0 {
                     continue;
                 }
-                let fallen = 0.5 * GRAVITY * d.since * d.since;
-                let size = (d.half * 0.5).clamp(3.0, 9.0);
-                if d.tip + fallen < floor - size {
-                    falling.push((d.x, d.tip + fallen, size, GRAVITY * d.since));
+                let (fallen, speed) = fall(d.since);
+                if tip + fallen < floor - d.drop {
+                    if !inside(*r, d.tip + fallen, d.drop, speed) {
+                        falling.push(gel::Drop {
+                            x,
+                            y: tip + fallen,
+                            radius: d.drop,
+                            stretch: stretch(speed),
+                        });
+                    }
                 } else {
-                    let landed = (2.0 * (floor - d.tip) / GRAVITY).sqrt();
-                    let age = d.since - landed;
+                    let age = d.since - landing(floor - tip);
                     if (0.0..SPLASH).contains(&age) {
-                        hits.push((d.x, age));
+                        hits.push((x, age));
                     }
                 }
             }
@@ -357,14 +386,15 @@ pub fn pool(ui: &mut Ui, bounds: Rect, screen: u32, sources: &[(Rect, &Widget)])
         shape.push((bounds.x - 4.0, bounds.bottom() + 4.0));
         ui.p.shape(
             &shape,
-            main.with_alpha(0.2),
-            Color::rgba(main.r * 0.6, main.g * 0.6, main.b * 0.6, 0.42),
+            Color::rgba(glass.r * 0.5, glass.g * 0.5, glass.b * 0.5, 0.5),
+            Color::rgba(glass.r * 0.12, glass.g * 0.12, glass.b * 0.12, 0.78),
             None,
         );
         // Light on the surface, only where there is liquid.
         let lit: Vec<(f32, f32)> = top.iter().copied().filter(|p| edge(p.0) > 0.02).collect();
-        ui.p.polyline(&lit, 7.0, main.with_alpha(0.22));
-        ui.p.polyline(&lit, 1.6, white(0.5));
+        ui.p.polyline(&lit, 9.0, glass.with_alpha(0.2));
+        ui.p.polyline(&lit, 4.0, glass.with_alpha(0.35));
+        ui.p.polyline(&lit, 1.4, white(0.7));
         // Bubbles rising through it.
         if depth > 30.0 {
             for i in 0..12u32 {
@@ -439,14 +469,64 @@ pub fn pool(ui: &mut Ui, bounds: Rect, screen: u32, sources: &[(Rect, &Widget)])
             }
         }
     }
-    for (x, y, size, speed) in falling {
-        let drop = tear(x, y, size, speed);
-        ui.p.shape(
-            &drop,
-            main.with_alpha(0.3),
-            main.with_alpha(0.6),
-            Some((1.2, white(0.55))),
+    for drop in falling {
+        let reach = drop.radius * 4.0 + 10.0;
+        let within = Rect::new(drop.x - reach, drop.y - reach, reach * 2.0, reach * 2.0);
+        ui.p.gel(
+            &gel::Gel {
+                color: tone(main),
+                clock,
+                shadow: 6.0,
+                drops: vec![drop],
+                ..Default::default()
+            },
+            None,
+            within,
         );
-        ui.p.circle(x - size * 0.35, y - size * 0.1, size * 0.22, white(0.6));
+    }
+}
+
+/// Seconds a drop takes to fall `height`.
+fn landing(height: f32) -> f32 {
+    // `fall` only grows: halve the time between too early and too late.
+    let (mut early, mut late) = (0.0, 4.0);
+    for _ in 0..20 {
+        let middle = (early + late) / 2.0;
+        if fall(middle).0 < height {
+            early = middle;
+        } else {
+            late = middle;
+        }
+    }
+    late
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drop_lands_when_it_has_fallen_that_far() {
+        for height in [4.0, 60.0, 900.0] {
+            assert!((fall(landing(height)).0 - height).abs() < 0.5);
+        }
+    }
+
+    /// The drips and the drops they gather stay inside the widget.
+    #[test]
+    fn the_drips_hang_inside_the_widget() {
+        let widget = Widget::default();
+        for (w, h) in [(240.0, 380.0), (300.0, 540.0), (600.0, 500.0)] {
+            let r = Rect::new(100.0, 50.0, w, h);
+            let card = card_of(r);
+            for step in 0..200 {
+                for d in drips(&widget, r, step as f32 * 0.1) {
+                    let s = d.shape;
+                    assert!(s.y + s.bulb * 1.12 < r.bottom(), "{w}x{h}: {s:?}");
+                    assert!(s.y > card.bottom() - s.bulb, "{w}x{h}: {s:?}");
+                    assert!(s.x - s.bulb > card.x && s.x + s.bulb < card.right());
+                }
+            }
+        }
     }
 }
