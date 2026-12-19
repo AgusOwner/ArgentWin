@@ -79,6 +79,8 @@ pub enum Event {
     FilesDropped(Vec<std::path::PathBuf>),
     WindowsChanged,
     TaskbarCreated,
+    /// Time to see whether the graphics card is still there.
+    CheckGpu,
     Quit,
 }
 

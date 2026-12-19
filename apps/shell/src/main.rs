@@ -118,7 +118,8 @@ fn main() -> Result<()> {
                 .get(1)
                 .and_then(|pid| pid.parse().ok())
                 .context("--guard needs the shell's process id")?;
-            return guard::run(pid);
+            let attempt = args.get(2).and_then(|n| n.parse().ok()).unwrap_or(0);
+            return guard::run(pid, attempt);
         }
         Some("--restore") => {
             workarea::restore_all();
@@ -162,9 +163,15 @@ fn main() -> Result<()> {
             }
             return Ok(());
         }
+        Some(RECOVERED_FLAG) => {
+            // A graphics driver that restarted needs a moment: without it the
+            // shell would go on drawing with the processor, slowly.
+            render::wait_for_hardware();
+            return run(Some(args.get(1).and_then(|n| n.parse().ok()).unwrap_or(0)));
+        }
         _ => {}
     }
-    run()
+    run(None)
 }
 
 /// One turn of the shell, from inside the message loop Windows runs while
@@ -182,7 +189,9 @@ unsafe fn step(shell: *mut ()) {
     }
 }
 
-fn run() -> Result<()> {
+/// `recovered`: brought back by the guard, after this many short-lived shells
+/// in a row.
+fn run(recovered: Option<u32>) -> Result<()> {
     // SAFETY: Process-wide setup before any window exists.
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -202,7 +211,7 @@ fn run() -> Result<()> {
         shell_link::send("drawers toggle launcher");
         return Ok(());
     }
-    let _guard = guard::spawn()
+    let guard = guard::spawn(recovered.unwrap_or(0))
         .map_err(|error| norbanner_shell::log::line(&format!("no watchdog: {error:#}")))
         .ok();
     norbanner_shell::log::line("shell starting");
@@ -219,7 +228,7 @@ fn run() -> Result<()> {
     // GUI launches without a console simply keep running if registration fails.
     let console_handler: PHANDLER_ROUTINE = Some(console_control);
     let handler_registered = unsafe { SetConsoleCtrlHandler(console_handler, true) }.is_ok();
-    let mut app = app::App::new()?;
+    let mut app = app::App::new(recovered.is_some())?;
     loop {
         // Handle everything pending (input included) before each frame.
         // SAFETY: Standard message pump on this thread.
@@ -261,6 +270,11 @@ fn run() -> Result<()> {
         let _ = unsafe { SetConsoleCtrlHandler(console_handler, false) };
     }
     SHELL_THREAD_ID.store(0, Ordering::Relaxed);
+    if !app.gpu_lost
+        && let Some(guard) = &guard
+    {
+        guard.say_farewell();
+    }
     drop(app);
     norbanner_shell::log::flush();
     Ok(())

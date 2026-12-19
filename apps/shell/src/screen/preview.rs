@@ -110,13 +110,23 @@ fn preview() -> Result<()> {
             "bar-pane-solid",
             "bar-pane-side",
             "bar-whole",
+            "bar-clear-whole",
+            "bar-pane-whole",
+            // Over a moving wallpaper, with no picture of it.
+            "bar-live-side",
+            "bar-clear-live-side",
+            "bar-pane-live-side",
             "dashboard",
             "launcher",
             "session",
+            "dashboard-live",
+            "session-live",
             // As the settings have the frame and the bar.
             "own-bar",
             "own-dashboard",
             "own-launcher",
+            "own-launcher-live",
+            "own-dashboard-live",
             "own-commands",
             "own-gallery",
             "own-beside",
@@ -169,10 +179,13 @@ fn preview() -> Result<()> {
                 }
             }
             if own.is_none() {
-                config.bar.centered = view != "bar-whole";
+                config.bar.centered = !view.ends_with("whole");
                 config.theme.glass_frame = if view.starts_with("bar-pane") {
                     "pane"
-                } else if matches!(view, "bar-clear" | "bar-half") {
+                } else if matches!(
+                    view,
+                    "bar-clear" | "bar-clear-whole" | "bar-clear-live-side" | "bar-half"
+                ) {
                     "clear"
                 } else {
                     "soft"
@@ -184,15 +197,16 @@ fn preview() -> Result<()> {
                     "bar-pane-solid" => 0.0,
                     _ => 1.0,
                 };
-                config.bar.side = if matches!(view, "bar-side" | "bar-pane-side") {
+                config.bar.side = if view.ends_with("side") || view.ends_with("-whole") {
                     norbanner_config::Side::Left
                 } else {
                     norbanner_config::Side::Bottom
                 };
             }
             state.app_numbers = view == "own-numbers";
+            state.engine = view.contains("live");
             let now = Instant::now();
-            match own.unwrap_or(view) {
+            match own.unwrap_or(view).trim_end_matches("-live") {
                 "dashboard" => screen.dashboard.set(true, 0.0, now),
                 "launcher" | "commands" | "gallery" | "beside" => {
                     screen.launcher.set(true, 0.0, now)
@@ -360,6 +374,373 @@ fn depth_clock() -> Result<()> {
             folder.join(format!("{name}.bgra")),
             &screen.surface.pixels(&gpu)?.bgra,
         )?;
+    }
+    Ok(())
+}
+
+/// Widgets of liquid glass, flat and turned in depth, over `wall.png` and
+/// over a moving wallpaper, where the shell only has a picture of another
+/// one (pale red here: none of it may show): written as `glass-*.bgra`,
+/// 1920×1080.
+#[test]
+#[ignore = "writes pictures; needs a GPU and NORBANNER_PREVIEW"]
+fn glass_widgets() -> Result<()> {
+    use crate::modules::widgets;
+    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+        return Ok(());
+    };
+    let folder = PathBuf::from(folder);
+    // SAFETY: COM for this test thread.
+    let _ = unsafe {
+        windows::Win32::System::Com::CoInitializeEx(
+            None,
+            windows::Win32::System::Com::COINIT_MULTITHREADED,
+        )
+    };
+    register_class()?;
+    let gpu = Gpu::new()?;
+    let Some(wall) = wallpaper::full(&folder.join("wall.png"), 4096) else {
+        anyhow::bail!("wall.png is needed");
+    };
+    let widget = |kind: &str, style: &str, background: &str, at: [f32; 4], tilt: f32| {
+        norbanner_config::Widget {
+            kind: kind.into(),
+            style: style.into(),
+            background: background.into(),
+            x: at[0] / 1920.0,
+            y: at[1] / 1080.0,
+            width: at[2],
+            height: at[3],
+            tilt,
+            ..Default::default()
+        }
+    };
+    let placed = [
+        widget(
+            "lyrics",
+            "beautiful",
+            "none",
+            [120.0, 800.0, 340.0, 220.0],
+            0.0,
+        ),
+        widget("clock", "liquid", "none", [660.0, 60.0, 600.0, 280.0], 0.0),
+        widget(
+            "clock",
+            "liquid",
+            "none",
+            [700.0, 700.0, 500.0, 240.0],
+            24.0,
+        ),
+        widget(
+            "lyrics",
+            "beautiful",
+            "liquid",
+            [120.0, 60.0, 340.0, 240.0],
+            26.0,
+        ),
+        widget(
+            "calendar",
+            "month",
+            "glass",
+            [120.0, 420.0, 300.0, 300.0],
+            0.0,
+        ),
+        widget(
+            "music",
+            "front",
+            "glass",
+            [1480.0, 420.0, 260.0, 400.0],
+            -26.0,
+        ),
+        widget(
+            "system",
+            "rings",
+            "liquid",
+            [1480.0, 80.0, 320.0, 160.0],
+            0.0,
+        ),
+    ];
+    let folders: Vec<widgets::DeskIcon> = [520.0, 1260.0, 1380.0]
+        .into_iter()
+        .map(|x| widgets::DeskIcon {
+            id: format!("c:\\folder-{x}"),
+            name: "Carpeta".into(),
+            rect: Rect::new(x, 360.0, 117.0, 134.0),
+            folder: true,
+            selected: false,
+        })
+        .collect();
+    let mut config = norbanner_config::Config::default();
+    config.desktop.icon_size = "large".into();
+    config.desktop.wallpaper = true;
+    config.theme.liquid_glass = true;
+    let palette = Theme::from_source(0x0020_80e0, true, Variant::Fidelity)
+        .palette
+        .liquid(true);
+    let light = Theme::from_source(0x0020_80e0, false, Variant::Fidelity).palette;
+    let (w, h) = (1920, 1080);
+    for (name, engine, themed) in [
+        ("glass-still", false, true),
+        ("glass-live", true, true),
+        ("glass-live-plain", true, false),
+    ] {
+        let picture = if engine {
+            norbanner_shell::icons::IconImage {
+                width: 64,
+                height: 36,
+                bgra: [170, 170, 255, 255].repeat(64 * 36),
+            }
+        } else {
+            wall.clone()
+        };
+        let mut blurred = crate::backdrop::shrink(&picture, 360);
+        crate::backdrop::blur(&mut blurred, 12);
+        let state = SystemState {
+            clock: Clock::now(),
+            wallpaper: Some((if engine { 2 } else { 1 }, Arc::new(picture))),
+            backdrop: Some((if engine { 2 } else { 1 }, Arc::new(blurred))),
+            engine,
+            ..Default::default()
+        };
+        config.theme.liquid_glass = themed;
+        let rect = RECT {
+            left: -20_000,
+            top: 0,
+            right: -20_000 + w,
+            bottom: h,
+        };
+        let mut screen = Screen::new(&gpu, 1, rect, 1.0)?;
+        let tokens = Tokens::for_scale(&config, 1.0);
+        let mut hits = Vec::new();
+        let mut glass = crate::ui::glass(&config, &palette);
+        if let Some((look, _)) = &mut glass
+            && crate::ui::still_wallpaper(&config, &state)
+        {
+            look.wallpaper = gpu.wallpaper_picture(&state.wallpaper, w as u32, h as u32);
+        }
+        gpu.frame_clear(&mut screen.surface, 96.0, |p| {
+            p.glass = glass;
+            let mut ui = Ui {
+                p,
+                pal: &palette,
+                t: &tokens,
+                config: &config,
+                state: &state,
+                hits: &mut hits,
+                pointer: None,
+                pressed: false,
+                now: Instant::now(),
+                layer: palette.surface_container,
+            };
+            let extras = widgets::DeskExtras {
+                icons: &folders,
+                fences: &[],
+                band: None,
+                dragged: None,
+                hover: None,
+                hover_left: None,
+                slots: &[],
+                targets: &[],
+                drop_fence: None,
+                drop_fade: 0.0,
+                palettes: (palette, light, true),
+            };
+            let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+            widgets::draw(
+                &mut ui,
+                bounds,
+                &placed,
+                widgets::DeskView::default(),
+                extras,
+            );
+        })?;
+        // The frame drawn is the other buffer now.
+        gpu.frame_parts(&mut screen.surface, 96.0, &[], |_| {})?;
+        std::fs::write(
+            folder.join(format!("{name}.bgra")),
+            &screen.surface.pixels(&gpu)?.bgra,
+        )?;
+    }
+    Ok(())
+}
+
+/// The drip music widget with `art.png` as the cover, over `wall.png`: turned
+/// in depth, flat and small, as its drips grow and let go. Written as
+/// `drip-*.bgra`, 1920×1080, with what each frame takes.
+#[test]
+#[ignore = "writes pictures; needs a GPU and NORBANNER_PREVIEW"]
+fn drip_widget() -> Result<()> {
+    use crate::modules::widgets;
+    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+        return Ok(());
+    };
+    let folder = PathBuf::from(folder);
+    // SAFETY: COM for this test thread.
+    let _ = unsafe {
+        windows::Win32::System::Com::CoInitializeEx(
+            None,
+            windows::Win32::System::Com::COINIT_MULTITHREADED,
+        )
+    };
+    register_class()?;
+    let gpu = Gpu::new()?;
+    let (Some(wall), Some(art)) = (
+        wallpaper::full(&folder.join("wall.png"), 4096),
+        wallpaper::full(&folder.join("art.png"), 640),
+    ) else {
+        anyhow::bail!("wall.png and art.png are needed");
+    };
+    let widget = |color: &str, at: [f32; 4], tilt: f32| norbanner_config::Widget {
+        kind: "music".into(),
+        style: "drip".into(),
+        color: color.into(),
+        x: at[0] / 1920.0,
+        y: at[1] / 1080.0,
+        width: at[2],
+        height: at[3],
+        tilt,
+        ..Default::default()
+    };
+    let placed = [
+        widget("#7a45ff", [1180.0, 60.0, 500.0, 900.0], -22.0),
+        widget("#7a45ff", [640.0, 60.0, 400.0, 720.0], 0.0),
+        widget("primary", [330.0, 60.0, 240.0, 380.0], 0.0),
+        widget("#ff7a1a", [80.0, 480.0, 300.0, 540.0], 0.0),
+    ];
+    let mut track = crate::media::Track::default();
+    track.title = "SAN MIGUEL".into();
+    track.artist = "Farruko".into();
+    track.playing = true;
+    (track.previous, track.toggle, track.next) = (true, true, true);
+    track.shuffle = Some(false);
+    track.repeat = Some(crate::media::Repeat::All);
+    track.timeline = crate::media::Timeline::starting(Duration::from_secs(149), 1.0);
+    track.artwork = Some(Arc::new(art));
+    let mut config = norbanner_config::Config::default();
+    config.desktop.wallpaper = true;
+    let palette = Theme::from_source(0x0020_80e0, true, Variant::Fidelity).palette;
+    let light = Theme::from_source(0x0020_80e0, false, Variant::Fidelity).palette;
+    let mut state = SystemState {
+        clock: Clock::now(),
+        wallpaper: Some((1, Arc::new(wall))),
+        media: Some(track),
+        ..Default::default()
+    };
+    state.drip.levels.insert(0, 0.06);
+    let (w, h) = (1920, 1080);
+    let rect = RECT {
+        left: -20_000,
+        top: 0,
+        right: -20_000 + w,
+        bottom: h,
+    };
+    let mut screen = Screen::new(&gpu, 1, rect, 1.0)?;
+    let tokens = Tokens::for_scale(&config, 1.0);
+    // `NORBANNER_PREVIEW_COST=1` only measures: the processor time of a frame.
+    let cost = std::env::var("NORBANNER_PREVIEW_COST").is_ok();
+    let many = (0..if cost { 400 } else { 0 }).map(|k| ("cost", 7.0 + k as f32 / 30.0, 1));
+    let mut counted = None;
+    let is_play = |kind: &crate::ui::HitKind| {
+        use crate::{actions::Action, ui::HitKind};
+        matches!(
+            kind,
+            HitKind::Click(Action::Media(crate::media::Control::PlayPause))
+        )
+    };
+    for (name, clock, shown) in [
+        ("first", 2.9, 4),
+        ("a", 3.0, 4),
+        ("b", 3.9, 4),
+        ("c", 4.45, 4),
+        ("d", 6.2, 4),
+        ("one", 6.3, 1),
+        ("one", 6.4, 1),
+        ("one", 6.5, 1),
+        ("none", 6.6, 0),
+        ("none", 6.7, 0),
+        ("none", 6.8, 0),
+    ]
+    .into_iter()
+    .filter(|_| !cost)
+    .chain(many)
+    {
+        if cost && counted.is_none() && clock > 9.0 {
+            counted = Some((crate::pace::cpu_time(), Instant::now(), clock));
+        }
+        let begun = Instant::now();
+        state.drip.clock = clock;
+        let mut hits = Vec::new();
+        let took = gpu.timed(|| {
+            let _ = gpu.frame_clear(&mut screen.surface, 96.0, |p| {
+                let mut ui = Ui {
+                    p,
+                    pal: &palette,
+                    t: &tokens,
+                    config: &config,
+                    state: &state,
+                    hits: &mut hits,
+                    pointer: None,
+                    pressed: false,
+                    now: Instant::now(),
+                    layer: palette.surface_container,
+                };
+                let extras = widgets::DeskExtras {
+                    icons: &[],
+                    fences: &[],
+                    band: None,
+                    dragged: None,
+                    hover: None,
+                    hover_left: None,
+                    slots: &[],
+                    targets: &[],
+                    drop_fence: None,
+                    drop_fade: 0.0,
+                    palettes: (palette, light, true),
+                };
+                let bounds = Rect::new(0.0, 0.0, w as f32, h as f32);
+                widgets::draw(
+                    &mut ui,
+                    bounds,
+                    &placed[placed.len() - shown..],
+                    widgets::DeskView::default(),
+                    extras,
+                );
+            });
+        });
+        if cost {
+            continue;
+        }
+        // Each card's ring pauses: nothing else takes the click at its centre.
+        let rings: Vec<Rect> = hits
+            .iter()
+            .filter(|h| is_play(&h.kind))
+            .map(|h| h.rect)
+            .collect();
+        assert_eq!(rings.len(), shown, "a play button on each card");
+        for ring in rings {
+            let (x, y) = ring.center();
+            let top = hits.iter().rev().find(|h| h.rect.contains(x, y));
+            assert!(top.is_some_and(|h| is_play(&h.kind)), "covered: {ring:?}");
+            println!("drip-{name}: play at {ring:?}");
+        }
+        println!(
+            "drip-{name}: graphics card {took:.2} ms, in all {} ms",
+            begun.elapsed().as_millis()
+        );
+        // The frame drawn is the other buffer now.
+        gpu.frame_parts(&mut screen.surface, 96.0, &[], |_| {})?;
+        std::fs::write(
+            folder.join(format!("drip-{name}.bgra")),
+            &screen.surface.pixels(&gpu)?.bgra,
+        )?;
+    }
+    if let Some((from, at, clock)) = counted {
+        let frames = (7.0 + 400.0 / 30.0 - clock) * 30.0;
+        println!(
+            "cost: {:.2} ms of processor, {:.2} ms in all, each frame",
+            (crate::pace::cpu_time() - from).as_secs_f32() * 1000.0 / frames,
+            at.elapsed().as_secs_f32() * 1000.0 / frames
+        );
     }
     Ok(())
 }
