@@ -467,6 +467,31 @@ pub fn capture(rect: windows::Win32::Foundation::RECT, side: u32) -> Option<Icon
     }
 }
 
+/// The average colour (0-1) the screen shows at these places; `None` when
+/// all of them are off it.
+#[must_use]
+pub fn colour_at(places: &[(i32, i32)]) -> Option<[f32; 3]> {
+    use windows::Win32::Graphics::Gdi::{CLR_INVALID, GetDC, GetPixel, ReleaseDC};
+    let mut sum = [0.0f32; 3];
+    let mut seen = 0.0f32;
+    // SAFETY: The screen's own DC, only read and given back.
+    unsafe {
+        let screen = GetDC(None);
+        for &(x, y) in places {
+            let colour = GetPixel(screen, x, y).0;
+            if colour == CLR_INVALID {
+                continue;
+            }
+            for (n, total) in sum.iter_mut().enumerate() {
+                *total += ((colour >> (8 * n)) & 0xff) as f32 / 255.0;
+            }
+            seen += 1.0;
+        }
+        let _ = ReleaseDC(None, screen);
+    }
+    (seen > 0.0).then(|| sum.map(|total| total / seen))
+}
+
 /// Sets `path` as the wallpaper of every monitor. Requires COM.
 pub fn set(path: &Path) -> windows::core::Result<()> {
     // SAFETY: Documented shell object; the path outlives the call.

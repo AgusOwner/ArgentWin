@@ -67,16 +67,9 @@ pub fn glass(config: &Config, palette: &Palette) -> Option<(Liquid, Color)> {
     }
     let colour = palette.surface;
     let look = Liquid {
-        // A centred bar's items sit in the frame itself; a whole one has its
-        // own pane.
-        frame: if config.bar.centered { 1.0 } else { 0.2 },
-        clear: matches!(config.theme.glass_frame.as_str(), "clear" | "pane"),
-        // With the bar as a pane of its own, that pane is what fills.
-        solid: if config.theme.glass_frame == "pane" {
-            0.0
-        } else {
-            1.0 - config.theme.frame_transparency.clamp(0.0, 1.0)
-        },
+        clear: config.theme.glass_frame == "clear",
+        frosted: config.theme.glass_frame == "pane",
+        solid: 1.0 - config.theme.frame_transparency.clamp(0.0, 1.0),
         ..liquid(config.theme.glass_tint, colour)
     };
     Some((look, colour))
@@ -95,8 +88,9 @@ pub fn liquid(tint: f32, colour: Color) -> Liquid {
         frame: 1.0,
         clear: false,
         solid: 0.0,
-        pane: 0.0,
-        rimless: false,
+        frosted: false,
+        veil: 0.0,
+        shared: 0.0,
         dark: 0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b < 0.5,
     }
 }
@@ -106,6 +100,30 @@ pub fn liquid(tint: f32, colour: Color) -> Liquid {
 pub fn still_wallpaper(config: &Config, state: &SystemState) -> bool {
     config.desktop.live_wallpaper.is_empty()
         && (!state.engine || (config.desktop.sample_screen && !config.desktop.wallpaper))
+}
+
+/// How much of the theme's colour veils a panel or a menu that shows live
+/// what is behind it: enough for its words over a bright wallpaper.
+pub const VEIL: f32 = 0.44;
+/// The same over an app's window, whose own words would mix with them.
+pub const VEIL_APP: f32 = 0.68;
+
+/// The veil of a panel or menu about to open over `at` (screen pixels) if
+/// it has to show live what is behind it: anything there that may move must
+/// go on moving through the glass. `None` when all of it stands still, and
+/// a softened picture of it does.
+pub fn live_veil(moving: bool, at: windows::Win32::Foundation::RECT) -> Option<f32> {
+    if crate::desktop::app_in(at) {
+        Some(VEIL_APP)
+    } else {
+        moving.then_some(VEIL)
+    }
+}
+
+/// Whether the desktop itself moves: its wallpaper, or the widgets that
+/// follow a song.
+pub fn desktop_moves(config: &Config, state: &SystemState) -> bool {
+    !still_wallpaper(config, state) || state.media.as_ref().is_some_and(|track| track.playing)
 }
 
 pub struct Ui<'a, 'g> {
