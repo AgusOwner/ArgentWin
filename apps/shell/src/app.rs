@@ -186,6 +186,8 @@ enum Work {
     Avatar(IconImage),
     Logo(IconImage),
     Backdrop(u64, IconImage),
+    /// The colours beside the corners of the windows' hole, per monitor.
+    Corners(Vec<(isize, [[f32; 4]; 4])>),
     /// Pictures of windows for the windows panel.
     Previews(Vec<(isize, Option<IconImage>)>),
     /// The apps running in the background, for the tray bubble.
@@ -260,7 +262,11 @@ unsafe extern "system" fn control_proc(
             }
             LRESULT(isize::from(known))
         }
-        HEALTH_CHECK => LRESULT(1),
+        HEALTH_CHECK => {
+            // Every few seconds, so a still screen notices it too.
+            events::push(Event::CheckGpu);
+            LRESULT(1)
+        }
         // The mouse moved, anywhere (raw input, see `listen_to_mouse`).
         windows::Win32::UI::WindowsAndMessaging::WM_INPUT => {
             if !POINTER_PENDING.swap(true, Ordering::AcqRel) {
@@ -1224,6 +1230,9 @@ pub struct App {
     /// When the Bluetooth panel last looked.
     bluetooth_looked: Option<Instant>,
     pub quit: bool,
+    /// Quitting because the graphics card went away: the guard brings the
+    /// shell back.
+    pub gpu_lost: bool,
     /// Quitting to go back to Windows: the taskbar is given back and File
     /// Explorer restarted on the way out.
     return_to_windows: bool,
@@ -1247,7 +1256,9 @@ pub struct App {
 }
 
 impl App {
-    pub fn new() -> Result<Self> {
+    /// `recovered`: the guard brings it back after a failure, so it returns
+    /// quietly, without the intro over what the user was doing.
+    pub fn new(recovered: bool) -> Result<Self> {
         let config_path = norbanner_config::default_path();
         let (config, error) = norbanner_config::load_or_default(&config_path);
         if let Some(error) = error {
@@ -1407,6 +1418,7 @@ impl App {
             weather_error_logged: None,
             bluetooth_looked: None,
             quit: false,
+            gpu_lost: false,
             return_to_windows: false,
             renaming_folder: None,
             live: None,
@@ -1459,7 +1471,7 @@ impl App {
             app.engine_changed(engine);
         }
         // The intro covers the screens while everything else settles.
-        if app.config.appearance.startup_animation {
+        if app.config.appearance.startup_animation && !recovered {
             app.state.overlay = Some(crate::modules::overlay::Overlay::star_play());
             crate::hotkeys::set_star_play(true);
         }
@@ -2202,7 +2214,93 @@ impl App {
             let fullscreen = tracker::foreground_is_fullscreen(screen.rect);
             screen.set_fullscreen(fullscreen, self.config.appearance.anim(), Instant::now());
         }
+        self.see_maximized();
         self.mark_all_dirty();
+    }
+
+    /// Which screens have a maximized window: the frame covers its square
+    /// corners.
+    fn see_maximized(&mut self) {
+        use windows::Win32::{
+            Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow},
+            UI::WindowsAndMessaging::IsZoomed,
+        };
+        let monitors: Vec<isize> = self
+            .tracker
+            .list()
+            .into_iter()
+            .filter(|w| !w.minimized)
+            .map(|w| HWND(w.hwnd as *mut _))
+            // SAFETY: Read-only queries; a closed window answers no.
+            .filter(|&w| unsafe { IsZoomed(w) }.as_bool())
+            .map(|w| unsafe { MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) }.0 as isize)
+            .collect();
+        let mut changed = false;
+        for screen in &mut self.screens {
+            let filled = monitors.contains(&screen.monitor);
+            if screen.filled != filled {
+                screen.filled = filled;
+                screen.dirty = true;
+                changed |= filled;
+            }
+        }
+        if changed {
+            self.look_at_corners();
+        }
+    }
+
+    /// Reads, off the UI thread, the colours beside the corners of the hole
+    /// where a maximized window fills it. Over a moving wallpaper they stand
+    /// for the picture there is none of, where the window's square corners
+    /// are covered.
+    fn look_at_corners(&self) {
+        if crate::ui::still_wallpaper(&self.config, &self.state) {
+            return;
+        }
+        let holes: Vec<(isize, [i32; 4])> = self
+            .screens
+            .iter()
+            .filter(|s| s.filled && s.scene.inner.w > 0.0)
+            .map(|s| {
+                let hole = s.scene.inner.scale(s.scale);
+                let (x, y) = (s.rect.left as f32, s.rect.top as f32);
+                let edges = [x + hole.x, y + hole.y, x + hole.right(), y + hole.bottom()];
+                (s.monitor, edges.map(|v| v.round() as i32))
+            })
+            .collect();
+        if holes.is_empty() || full_screen_app() {
+            return;
+        }
+        let tx = self.work_tx.clone();
+        let control = self.control.0 as isize;
+        let _ = thread::Builder::new()
+            .name("corners".into())
+            .spawn(move || {
+                let read = holes
+                    .into_iter()
+                    .map(|(monitor, [left, top, right, bottom])| {
+                        let colours = [
+                            (left, top, -1, -1),
+                            (right, top, 1, -1),
+                            (left, bottom, -1, 1),
+                            (right, bottom, 1, 1),
+                        ]
+                        .map(|(x, y, dx, dy)| {
+                            // On the frame: past the corner, and along each side.
+                            let places = [
+                                (x + dx * 3, y + dy * 3),
+                                (x + dx * 3, y - dy * 8),
+                                (x - dx * 8, y + dy * 3),
+                            ];
+                            norbanner_shell::wallpaper::colour_at(&places)
+                                .map_or([0.0; 4], |[r, g, b]| [r, g, b, 1.0])
+                        });
+                        (monitor, colours)
+                    })
+                    .collect();
+                let _ = tx.send(Work::Corners(read));
+                wake(control);
+            });
     }
 
     fn reload_config(&mut self) {
@@ -3067,6 +3165,7 @@ impl App {
             palette: self.theme.palette,
             glass: crate::ui::glass(&self.config, &self.theme.palette)
                 .map(|(_, c)| (self.config.theme.glass_tint, c)),
+            moving: crate::ui::desktop_moves(&self.config, &self.state),
         }
     }
 
@@ -5737,6 +5836,7 @@ impl App {
             }
             Event::Timer(TIMER_SECOND) => {
                 self.second();
+                self.look_at_corners();
                 // Wallpaper Engine starting or closing, while Norbanner runs:
                 // a look at the process list every few seconds (cheap).
                 if self.engine_checked.elapsed() >= ENGINE_CHECK {
@@ -5772,6 +5872,7 @@ impl App {
                     let _ = KillTimer(Some(self.control), TIMER_WINDOWS);
                 }
                 self.refresh_desktops();
+                self.see_maximized();
                 self.keep_desks_low();
                 for desk in &mut self.desks {
                     desk.check_covered();
@@ -5926,6 +6027,9 @@ impl App {
                     host.keep_first();
                     host.announce();
                 }
+            }
+            Event::CheckGpu => {
+                self.check_gpu();
             }
             Event::Quit => self.quit = true,
         }
@@ -6210,6 +6314,22 @@ impl App {
                 }
                 Work::Avatar(image) => self.state.avatar = Some(Arc::new(image)),
                 Work::Logo(image) => self.state.logo = Some(Arc::new(image)),
+                Work::Corners(read) => {
+                    for (monitor, colours) in read {
+                        for screen in &mut self.screens {
+                            let far = screen
+                                .corners
+                                .iter()
+                                .flatten()
+                                .zip(colours.iter().flatten())
+                                .any(|(old, new)| (old - new).abs() > 0.025);
+                            if screen.monitor == monitor && far {
+                                screen.corners = colours;
+                                screen.dirty = true;
+                            }
+                        }
+                    }
+                }
                 Work::Backdrop(generation, image) => {
                     if !wallpaper_result_is_current(self.wallpaper_generation, generation) {
                         continue;
@@ -7069,6 +7189,21 @@ impl App {
 
     /// Draws every screen that changed. Returns whether another frame is
     /// needed right away (something is animating).
+    /// The graphics driver restarted (an update, a heavy app, a card that
+    /// stopped answering): nothing can be drawn with the old device, so the
+    /// guard is asked for a fresh shell.
+    fn check_gpu(&mut self) {
+        if self.gpu_lost || self.quit || !self.gpu.is_lost() {
+            return;
+        }
+        norbanner_shell::log::line("the graphics card was lost; starting again");
+        match crate::guard::request_restart(std::process::id()) {
+            Ok(()) => self.gpu_lost = true,
+            Err(error) => norbanner_shell::log::line(&format!("no restart: {error:#}")),
+        }
+        self.quit = true;
+    }
+
     pub fn render(&mut self) -> bool {
         let now = Instant::now();
         let media_dashboard_visible = self.screens.iter().any(|s| {
@@ -7114,6 +7249,7 @@ impl App {
         self.draw_desks(now);
         self.keep_desk_animating(now);
         let mut animating = false;
+        let mut lost = false;
         for screen in &mut self.screens {
             let moving = screen.animating(now);
             if !(screen.dirty || screen.tick || screen.beat || moving) {
@@ -7131,12 +7267,13 @@ impl App {
                 now,
             ) {
                 norbanner_shell::log::line(&format!("could not draw: {error:#}"));
-                if self.gpu.is_lost() {
-                    // The guard restarts the shell with a fresh device.
-                    self.quit = true;
-                }
+                lost |= self.gpu.is_lost();
             }
             animating |= screen.animating(now);
+        }
+        self.follow_panels();
+        if lost {
+            self.check_gpu();
         }
         // A line slides in for a moment; then nothing until the next one.
         let island = self.screens.iter().any(|s| s.lyrics.wanted);
