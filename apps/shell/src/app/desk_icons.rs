@@ -2,12 +2,15 @@
 //! category), selecting several (a rectangle, Ctrl+click), moving them
 //! together, sorting them and their menu.
 
-use std::time::Instant;
+use std::{path::PathBuf, time::Instant};
 
 use norbanner_config::FenceSetting;
 use norbanner_core::geom::Rect;
 use norbanner_shell::desktop_items;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetDoubleClickTime, GetKeyState, VK_CONTROL};
+use windows::Win32::{
+    System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx},
+    UI::Input::KeyboardAndMouse::{GetDoubleClickTime, GetKeyState, VK_CONTROL},
+};
 
 use super::App;
 use crate::{
@@ -449,6 +452,10 @@ impl App {
         let Some(pointer) = self.desks[i].pointer else {
             return (Vec::new(), Vec::new(), None, fade);
         };
+        // Over a folder they go into it: it lights up, nothing else.
+        if let Some((r, _)) = self.folder_under(i, &drag.ids, pointer) {
+            return (Vec::new(), vec![r], None, fade);
+        }
         if self.grouped() {
             let fence = self.desks[i]
                 .fences
@@ -685,9 +692,56 @@ impl App {
         }
     }
 
-    /// Drops the dragged items: in a category box, they take its category;
+    /// The folder at `at` on layer `i` that the dragged items `ids` can go
+    /// into: where it is drawn and its path. Never one of them.
+    fn folder_under(&self, i: usize, ids: &[String], at: (f32, f32)) -> Option<(Rect, PathBuf)> {
+        let (id, r) = self.desks[i]
+            .icons
+            .iter()
+            .find(|(id, r)| r.contains(at.0, at.1) && !ids.contains(id))?;
+        let item = self.desk_items.iter().find(|item| item.id == *id)?;
+        if item.kind != desktop_items::Kind::Folder || self.files_of(ids).is_empty() {
+            return None;
+        }
+        // A shortcut to a folder leads to it.
+        let folder = if item.target.is_empty() {
+            item.path.clone()?
+        } else {
+            PathBuf::from(&item.target)
+        };
+        Some((*r, folder))
+    }
+
+    /// The files and folders among these items (the Recycle Bin is none).
+    fn files_of(&self, ids: &[String]) -> Vec<PathBuf> {
+        self.desk_items
+            .iter()
+            .filter(|item| ids.contains(&item.id))
+            .filter_map(|item| item.path.clone())
+            .collect()
+    }
+
+    /// Moves the dragged items into `folder`, off the UI thread: Windows may
+    /// ask something, or take its time.
+    fn put_in_folder(&mut self, ids: &[String], folder: PathBuf) {
+        let files = self.files_of(ids);
+        self.desk_selected.clear();
+        self.mark_desks_dirty();
+        let _ = std::thread::Builder::new()
+            .name("move-files".into())
+            .spawn(move || {
+                // SAFETY: COM for this worker thread only.
+                let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+                desktop_items::move_into(&files, &folder);
+            });
+    }
+
+    /// Drops the dragged items: in a folder, they go into it; in a category box, they take its category;
     /// placed freely, they keep their arrangement around the item grabbed.
     pub(super) fn drop_icons(&mut self, i: usize, drag: &IconDrag, at: (f32, f32)) {
+        if let Some((_, folder)) = self.folder_under(i, &drag.ids, at) {
+            return self.put_in_folder(&drag.ids, folder);
+        }
         if self.grouped() {
             let fence = self.desks[i]
                 .fences
