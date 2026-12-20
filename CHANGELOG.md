@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.2.14]
+
+### English
+
+- **A bar clock in one weight**: the hours and the minutes are now equally bold, each in its own colour. A heavy hour beside a thin minute looked like two different clocks.
+
+### Español
+
+- **Un reloj de la barra con un solo grosor**: las horas y los minutos tienen ahora el mismo grosor, cada uno en su color. Unas horas muy gruesas junto a unos minutos muy finos parecían dos relojes distintos.
+
 ## [0.2.13]
 
 ### English
