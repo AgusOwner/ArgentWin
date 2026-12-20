@@ -270,6 +270,8 @@ pub struct Custom {
 /// The least contrast the user's text keeps, so nothing becomes unreadable
 /// (Settings included, where it is put right).
 const MIN_TEXT_CONTRAST: f32 = 4.5;
+/// The same for large, bold text (WCAG's large text).
+const MIN_LARGE_TEXT_CONTRAST: f32 = 3.0;
 
 impl Color {
     const BLACK: Self = Self::rgba(0.0, 0.0, 0.0, 1.0);
@@ -304,10 +306,34 @@ impl Color {
     /// This colour, moved towards black or white only as far as it takes to
     /// read on `ground`.
     fn readable_on(self, ground: Self) -> Self {
+        self.with_contrast(ground, MIN_TEXT_CONTRAST)
+    }
+
+    /// The same for large, bold text (a clock's digits), which reads with
+    /// less contrast: the colour is kept whenever it reads.
+    #[must_use]
+    pub fn legible_large_on(self, ground: Self) -> Self {
+        self.with_contrast(ground, MIN_LARGE_TEXT_CONTRAST)
+    }
+
+    /// Whether large, bold text or a shape in this colour stands out on
+    /// `ground` as it is.
+    #[must_use]
+    pub fn stands_out_on(self, ground: Self) -> bool {
+        self.contrast(ground) >= MIN_LARGE_TEXT_CONTRAST
+    }
+
+    /// This colour, lighter on a dark `ground` or darker on a light one.
+    #[must_use]
+    pub fn towards_ink_of(self, ground: Self, amount: f32) -> Self {
+        self.mix(ground.ink(), amount)
+    }
+
+    fn with_contrast(self, ground: Self, least: f32) -> Self {
         let ink = ground.ink();
         (0..=20)
             .map(|step| self.mix(ink, step as f32 / 20.0))
-            .find(|c| c.contrast(ground) >= MIN_TEXT_CONTRAST)
+            .find(|c| c.contrast(ground) >= least)
             .unwrap_or(ink)
     }
 }
@@ -528,6 +554,22 @@ mod tests {
                 assert!(text.contrast(ground) >= MIN_TEXT_CONTRAST, "{rgb:06x}");
             }
         }
+    }
+
+    #[test]
+    fn large_text_keeps_a_colour_that_reads() {
+        let black = Color::from_u32(0x00_00_00);
+        // A strong red reads on black as it is.
+        assert_eq!(
+            Color::from_u32(0xd3_2f_2f).legible_large_on(black).hex(),
+            "d32f2f"
+        );
+        // A dark grey does not: it is lightened just enough.
+        let grey = Color::from_u32(0x31_31_31).legible_large_on(black);
+        assert!(grey.contrast(black) >= MIN_LARGE_TEXT_CONTRAST);
+        assert!(grey.contrast(black) < MIN_LARGE_TEXT_CONTRAST + 0.5);
+        assert!(!Color::from_u32(0x31_31_31).stands_out_on(black));
+        assert!(Color::from_u32(0xd3_2f_2f).stands_out_on(black));
     }
 
     #[test]
