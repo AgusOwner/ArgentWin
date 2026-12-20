@@ -134,6 +134,54 @@ pub struct ActiveWindow {
 pub struct DesktopApp {
     pub app_id: String,
     pub windows: Vec<isize>,
+    /// Its windows on other monitors, when the bar shows only its own.
+    pub elsewhere: Vec<isize>,
+    /// Pinned to the bar: it shows with no window too.
+    pub pinned: bool,
+}
+
+impl DesktopApp {
+    /// What a click on it does: its windows forward (those of another
+    /// monitor when it has none here), or opens it.
+    #[must_use]
+    pub fn action(&self, desktop: usize) -> crate::actions::Action {
+        let windows = if self.windows.is_empty() {
+            &self.elsewhere
+        } else {
+            &self.windows
+        };
+        if windows.is_empty() {
+            crate::actions::Action::Launch(self.app_id.clone())
+        } else {
+            crate::actions::Action::ActivateApp {
+                desktop,
+                windows: windows.clone(),
+            }
+        }
+    }
+}
+
+/// The apps a bar shows on `monitor`: those with a window on it, and the
+/// pinned ones. A window whose monitor is not known shows on every bar.
+fn on_monitor(
+    apps: &[DesktopApp],
+    monitors: &HashMap<isize, isize>,
+    monitor: isize,
+) -> Vec<DesktopApp> {
+    apps.iter()
+        .filter_map(|app| {
+            let (windows, elsewhere): (Vec<isize>, Vec<isize>) = app
+                .windows
+                .iter()
+                .partition(|hwnd| monitors.get(hwnd).is_none_or(|&m| m == monitor));
+            (app.pinned || !windows.is_empty()).then(|| DesktopApp {
+                app_id: app.app_id.clone(),
+                windows,
+                elsewhere,
+                pinned: app.pinned,
+            })
+        })
+        .collect()
 }
 
 /// The keyboard layouts the user can change between.
@@ -220,8 +268,14 @@ pub struct SystemState {
     pub desktops: Desktops,
     /// App ids of the windows on each desktop, in `desktops.list` order.
     pub desktop_apps: Vec<Vec<DesktopApp>>,
+    /// The monitor each app window is on (`HMONITOR`).
+    pub window_monitors: HashMap<isize, isize>,
+    /// The monitors and the number Windows gives each, in that order.
+    pub monitors: Vec<(isize, u32)>,
     /// The Windows key is held: the bar's apps show their numbers.
     pub app_numbers: bool,
+    /// The only monitor whose bar shows them; `None` for every bar.
+    pub numbers_on: Option<isize>,
     pub active: Option<ActiveWindow>,
     pub media: Option<Track>,
     /// Apps running in the background with a tray icon, for the bubble.
@@ -514,9 +568,95 @@ pub fn image_key(text: &str) -> u64 {
     hasher.finish()
 }
 
+impl SystemState {
+    /// The apps on each desktop as the bar of `monitor` shows them.
+    #[must_use]
+    pub fn bar_apps(
+        &self,
+        config: &norbanner_config::Config,
+        monitor: isize,
+    ) -> Vec<Vec<DesktopApp>> {
+        if !self.bars_differ(config) {
+            return self.desktop_apps.clone();
+        }
+        self.desktop_apps
+            .iter()
+            .map(|apps| on_monitor(apps, &self.window_monitors, monitor))
+            .collect()
+    }
+
+    /// Whether each monitor's bar shows its own apps.
+    #[must_use]
+    pub fn bars_differ(&self, config: &norbanner_config::Config) -> bool {
+        config.bar.workspaces.per_monitor && self.monitors.len() > 1
+    }
+
+    /// The monitor after `monitor` and its number, going around; `None`
+    /// with a single one.
+    #[must_use]
+    pub fn next_monitor(&self, monitor: isize) -> Option<(isize, u32)> {
+        let at = self.monitors.iter().position(|(m, _)| *m == monitor)?;
+        (self.monitors.len() > 1).then(|| self.monitors[(at + 1) % self.monitors.len()])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_bar_shows_its_monitors_apps() {
+        let app = |id: &str, windows: &[isize], pinned| DesktopApp {
+            app_id: id.into(),
+            windows: windows.to_vec(),
+            pinned,
+            ..Default::default()
+        };
+        let apps = [
+            app("pin", &[], true),
+            app("both", &[1, 2], false),
+            app("second", &[3], false),
+            app("pin-second", &[4], true),
+            app("unknown", &[5], false),
+        ];
+        let monitors = HashMap::from([(1, 10), (2, 20), (3, 20), (4, 20)]);
+        let ids = |list: &[DesktopApp]| -> Vec<String> {
+            list.iter().map(|a| a.app_id.clone()).collect()
+        };
+        let first = on_monitor(&apps, &monitors, 10);
+        assert_eq!(ids(&first), ["pin", "both", "pin-second", "unknown"]);
+        assert_eq!(
+            (&first[1].windows, &first[1].elsewhere),
+            (&vec![1], &vec![2])
+        );
+        // Open on the other monitor only: a click goes to that window.
+        assert!(first[2].windows.is_empty());
+        assert_eq!(
+            first[2].action(0),
+            crate::actions::Action::ActivateApp {
+                desktop: 0,
+                windows: vec![4]
+            }
+        );
+        let second = on_monitor(&apps, &monitors, 20);
+        assert_eq!(
+            ids(&second),
+            ["pin", "both", "second", "pin-second", "unknown"]
+        );
+    }
+
+    #[test]
+    fn the_next_monitor_goes_around() {
+        let mut state = SystemState {
+            monitors: vec![(10, 1)],
+            ..Default::default()
+        };
+        assert_eq!(state.next_monitor(10), None);
+        state.monitors.push((20, 2));
+        assert_eq!(state.next_monitor(10), Some((20, 2)));
+        assert_eq!(state.next_monitor(20), Some((10, 1)));
+        assert_eq!(state.next_monitor(99), None);
+    }
 
     #[test]
     fn keyboards_step_around_and_match_other_countries() {

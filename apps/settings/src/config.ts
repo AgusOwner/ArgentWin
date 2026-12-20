@@ -79,7 +79,7 @@ export interface Config {
     dragThreshold: number;
     entries: Entry[];
     statusIcons: Entry[];
-    workspaces: { shown: number; activeIndicator: boolean; showWindows: boolean; maxWindowIcons: number };
+    workspaces: { shown: number; activeIndicator: boolean; showWindows: boolean; maxWindowIcons: number; perMonitor: boolean };
     clock: { showIcon: boolean; showDate: boolean; showSeconds: boolean };
     scrollActions: { workspaces: boolean; volume: boolean; brightness: boolean };
     popouts: { activeWindow: boolean; tray: boolean; statusIcons: boolean };
