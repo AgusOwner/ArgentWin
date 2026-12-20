@@ -1129,6 +1129,9 @@ fn clock_height(ui: &Ui, fit: Fit) -> f32 {
     h
 }
 
+/// The weight of the bar clock's digits, hours and minutes alike.
+const CLOCK_WEIGHT: f32 = 650.0;
+
 fn clock(ui: &mut Ui, rect: Rect, fit: Fit, along: Along) {
     let t = *ui.t;
     let pal = *ui.pal;
@@ -1192,12 +1195,13 @@ fn clock(ui: &mut Ui, rect: Rect, fit: Fit, along: Along) {
             pal.on_surface_variant,
         );
     }
-    // Big bold hours over light minutes, with two dots between.
+    // Hours and minutes in one weight, each in its own colour, with two
+    // dots between: a heavy hour beside a thin minute looked like two clocks.
     let line = digit_line(&t);
     let twelve = ui.config.services.use_twelve_hour_clock;
     let size = t.font.large * 1.0;
     let hours = clock.hour_text(twelve);
-    let style = TextStyle::new(size).weight(800.0).center();
+    let style = TextStyle::new(size).weight(CLOCK_WEIGHT).center();
     let (tw, _) = ui.p.measure(&hours, style);
     ui.p.text(
         &hours,
@@ -1220,7 +1224,7 @@ fn clock(ui: &mut Ui, rect: Rect, fit: Fit, along: Along) {
         }
     }
     let minutes = format!("{:02}", clock.minute);
-    let style = TextStyle::new(size).weight(300.0).center();
+    let style = TextStyle::new(size).weight(CLOCK_WEIGHT).center();
     let (tw, _) = ui.p.measure(&minutes, style);
     ui.p.text(
         &minutes,
