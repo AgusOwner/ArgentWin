@@ -1,6 +1,6 @@
 //! The gallery of an app group from the bar (Games, Office…): its apps as
 //! large icons on soft tiles with their names, opened beside the group's
-//! tile.
+//! tile. The apps the bar has no room for open the same way.
 
 use norbanner_core::geom::Rect;
 
@@ -8,7 +8,7 @@ use crate::{
     actions::Action,
     icons,
     render::paint::TextStyle,
-    state::image_key,
+    state::{DesktopApp, image_key},
     strings::word,
     ui::{Ctx, Ui},
 };
@@ -95,8 +95,56 @@ fn plain_name(name: &str) -> &str {
     }
 }
 
+/// An app in a gallery, and what a click on it does.
+struct Tile<'a> {
+    id: &'a str,
+    action: Action,
+    /// Its open windows; they show on it when there are several.
+    windows: usize,
+    /// It has the window in front.
+    front: bool,
+    opacity: f32,
+}
+
 pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&norbanner_config::BarFolder>) {
     let Some(folder) = folder else { return };
+    let tiles: Vec<Tile> = folder
+        .apps
+        .iter()
+        .map(|id| Tile {
+            id,
+            action: Action::Launch(id.clone()),
+            windows: 0,
+            front: false,
+            opacity: 1.0,
+        })
+        .collect();
+    gallery(ui, rect, &folder.name, &tiles);
+}
+
+/// The apps the bar has no room for, each with its desktop.
+pub fn draw_more(ui: &mut Ui, rect: Rect, apps: &[(usize, DesktopApp)]) {
+    let front = ui.state.active.as_ref().map(|w| w.hwnd);
+    let current = ui.state.desktops.current;
+    let tiles: Vec<Tile> = apps
+        .iter()
+        .map(|(desktop, app)| Tile {
+            id: &app.app_id,
+            action: app.action(*desktop),
+            windows: app.windows.len(),
+            front: front.is_some_and(|hwnd| app.windows.contains(&hwnd)),
+            // As in the bar: pins that are not open, and other desktops.
+            opacity: match (app.windows.is_empty(), *desktop == current) {
+                (false, true) => 1.0,
+                (true, _) => 0.65,
+                (false, false) => 0.5,
+            },
+        })
+        .collect();
+    gallery(ui, rect, word("more_apps"), &tiles);
+}
+
+fn gallery(ui: &mut Ui, rect: Rect, title: &str, tiles: &[Tile]) {
     let t = *ui.t;
     let pal = *ui.pal;
     let ctx = ui.ctx();
@@ -109,14 +157,14 @@ pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&norbanner_config::BarFolder
 
     // The group's name, centred over its apps.
     ui.p.text(
-        &folder.name,
+        title,
         Rect::new(area.x, area.y, area.w, header_h),
         TextStyle::new(t.font.normal).weight(700.0).center(),
         pal.on_surface,
     );
 
     let top = area.y + header_h;
-    if folder.apps.is_empty() {
+    if tiles.is_empty() {
         // Nothing yet: how to fill it.
         ui.p.text(
             word("folder_empty"),
@@ -126,9 +174,10 @@ pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&norbanner_config::BarFolder
         );
         return;
     }
-    let per_row = columns(folder.apps.len());
+    let per_row = columns(tiles.len());
     let label = TextStyle::new(t.font.smaller).center();
-    for (k, id) in folder.apps.iter().enumerate() {
+    for (k, app) in tiles.iter().enumerate() {
+        let id = app.id;
         let (col, row) = ((k % per_row) as f32, (k / per_row) as f32);
         let place = Rect::new(area.x + col * cw, top + row * ch, cw, ch);
         let tile = Rect::new(place.x + (cw - side) / 2.0, place.y, side, side);
@@ -141,8 +190,12 @@ pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&norbanner_config::BarFolder
             radius,
             pal.on_surface.with_alpha(if over { 0.15 } else { 0.07 }),
         );
+        if app.front {
+            ui.p.rect(tile, radius, pal.primary.with_alpha(0.2));
+            ui.p.outline(tile, radius, 1.5, pal.primary.with_alpha(0.8));
+        }
         // The name is part of the app: it opens it too.
-        ui.click(place, Action::Launch(id.clone()));
+        ui.click(place, app.action.clone());
         let (cx, cy) = tile.center();
         let icon_side = side * if over { 0.72 } else { 0.66 };
         if let Some(image) = ui.state.icons.get(id) {
@@ -152,9 +205,14 @@ pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&norbanner_config::BarFolder
                 icon_side,
                 icon_side,
             );
-            ui.p.image_fit(image_key(id), &image, icon);
+            ui.p.faded(if over { 1.0 } else { app.opacity }, |p| {
+                p.image_fit(image_key(id), &image, icon);
+            });
         } else {
             ui.p.icon(icons::APPS, cx, cy, icon_side * 0.8, 0.0, pal.outline);
+        }
+        if app.windows > 1 {
+            super::bar::windows_badge(ui, tile, app.windows);
         }
         let name = app_name(ui, id);
         ui.p.text(

@@ -55,12 +55,12 @@ use windows::{
                 CreateWindowExW, DefWindowProcW, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY,
                 EVENT_OBJECT_HIDE, EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_SHOW,
                 EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART,
-                GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, KillTimer,
-                OBJID_WINDOW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
-                SW_SHOWNORMAL, SetForegroundWindow, SetTimer, WINEVENT_OUTOFCONTEXT,
-                WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_COPYDATA, WM_DISPLAYCHANGE,
-                WM_ENDSESSION, WM_HOTKEY, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_TIMER,
-                WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
+                EVENT_SYSTEM_MOVESIZEEND, GetCursorPos, GetForegroundWindow,
+                GetWindowThreadProcessId, KillTimer, OBJID_WINDOW, PostQuitMessage, RegisterClassW,
+                RegisterWindowMessageW, SW_SHOWNORMAL, SetForegroundWindow, SetTimer,
+                WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_COPYDATA,
+                WM_DISPLAYCHANGE, WM_ENDSESSION, WM_HOTKEY, WM_QUERYENDSESSION, WM_SETTINGCHANGE,
+                WM_TIMER, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
             },
         },
     },
@@ -123,10 +123,6 @@ const TIMER_WAVE: usize = 7;
 /// Moves what animates on the desktop (a turning record, waves, hover
 /// effects, drop places), only while something does.
 pub(crate) const TIMER_DESK_ANIM: usize = 8;
-/// Makes the user's picture in the bar beat like a heart.
-const TIMER_AVATAR: usize = 9;
-/// Milliseconds between its frames while it beats.
-const AVATAR_EVERY: u32 = 40;
 /// How long nothing must have been open before memory is given back.
 const REST_AFTER: Duration = Duration::from_secs(12);
 /// A look at the pointer, a moment after a burst of mouse movement.
@@ -490,6 +486,34 @@ fn song_of(track: &media::Track) -> Option<crate::lyrics::Song> {
     })
 }
 
+/// The monitors with their numbers, 1 on, in the order Windows names them
+/// (`\\\\.\\DISPLAY1`…).
+fn numbered(monitors: impl Iterator<Item = isize>) -> Vec<(isize, u32)> {
+    let mut list: Vec<(isize, u32)> = monitors
+        .map(|monitor| {
+            let mut info = windows::Win32::Graphics::Gdi::MONITORINFOEXW::default();
+            info.monitorInfo.cbSize =
+                size_of::<windows::Win32::Graphics::Gdi::MONITORINFOEXW>() as u32;
+            // SAFETY: The structure says its full size and outlives the call.
+            let found = unsafe {
+                GetMonitorInfoW(
+                    HMONITOR(monitor as *mut _),
+                    (&raw mut info).cast::<MONITORINFO>(),
+                )
+            };
+            let name = String::from_utf16_lossy(&info.szDevice);
+            let digits: String = name.chars().filter(char::is_ascii_digit).collect();
+            let number = digits.parse().unwrap_or(u32::MAX);
+            (monitor, if found.as_bool() { number } else { u32::MAX })
+        })
+        .collect();
+    list.sort_by_key(|(_, number)| *number);
+    for (place, (_, number)) in list.iter_mut().enumerate() {
+        *number = place as u32 + 1;
+    }
+    list
+}
+
 fn monitors() -> Vec<(isize, RECT, f32)> {
     unsafe extern "system" fn each(
         monitor: HMONITOR,
@@ -606,6 +630,8 @@ fn battery_click_outside(
 
 /// Menu ids from here on put an app in an app folder (or take it out).
 const FOLDER_ITEMS: u32 = 100;
+/// Those from here on take it to another monitor (by its number).
+const MONITOR_ITEMS: u32 = 50;
 
 /// Whether the desktop item `id` can be let go at `drop`: the bar takes
 /// programs, a folder any file or folder too (not the Recycle Bin and other
@@ -1099,9 +1125,8 @@ pub struct App {
     /// The desktop's animation timer runs, and how often.
     desk_anim: bool,
     desk_anim_ms: u32,
-    /// When the drip liquid last moved on, and when it was last saved.
+    /// When the drip liquid last moved on.
     drip_last: Option<Instant>,
-    drip_saved: Instant,
     /// Follows Claude Code's logs between refreshes, on a worker.
     claude: Arc<std::sync::Mutex<norbanner_shell::claude_usage::Tracker>>,
     claude_busy: Arc<std::sync::atomic::AtomicBool>,
@@ -1156,11 +1181,8 @@ pub struct App {
     pointer_seen: Instant,
     pointer_polled: Option<Instant>,
     pointer_timer: bool,
-    /// Whether the pointer poll and the avatar's beat run now.
+    /// Whether the pointer poll runs now.
     poll_running: bool,
-    avatar_running: bool,
-    /// Its timer waits for the next heartbeat.
-    avatar_rests: bool,
     /// When to give back the memory that opening things took: a while after
     /// the last of them closed.
     rest_at: Option<Instant>,
@@ -1338,7 +1360,6 @@ impl App {
             desk_anim: false,
             desk_anim_ms: 0,
             drip_last: None,
-            drip_saved: Instant::now(),
             claude: Arc::default(),
             claude_busy: Arc::default(),
             tokens,
@@ -1384,8 +1405,6 @@ impl App {
             pointer_polled: None,
             pointer_timer: false,
             poll_running: false,
-            avatar_running: false,
-            avatar_rests: false,
             rest_at: Some(Instant::now() + REST_AFTER),
             wallpaper_forced: false,
             wallpaper_stamp: wallpaper_stamp(),
@@ -1465,8 +1484,6 @@ impl App {
         }
         listen_to_mouse(control);
         app.reserve_space();
-        // The liquid the drip widget left last time is still there.
-        app.state.drip.levels = crate::modules::drip::load();
         // Notes live apart from their widgets; widgets' text joins them.
         app.state.notes = crate::notes::Notes::load();
         app.adopt_notes();
@@ -1490,6 +1507,8 @@ impl App {
             (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
             (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
             (EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE),
+            // Dragged somewhere, maybe another monitor.
+            (EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND),
             (EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE),
         ];
         let _ = (EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW);
@@ -1841,6 +1860,7 @@ impl App {
             screen.left_shared = rects.iter().any(|o| o.right == r.left && overlaps_v(o));
             screen.top_shared = rects.iter().any(|o| o.bottom == r.top && overlaps_h(o));
         }
+        self.state.monitors = numbered(self.screens.iter().map(|s| s.monitor));
         Ok(())
     }
 
@@ -1969,6 +1989,7 @@ impl App {
                 None => list.push(DesktopApp {
                     app_id: window.app_id.clone(),
                     windows: vec![window.hwnd],
+                    ..Default::default()
                 }),
             }
         }
@@ -2011,10 +2032,14 @@ impl App {
             let mut front: Vec<DesktopApp> = Vec::new();
             for pin in &self.pins {
                 match list.iter().position(|app| pin.owns(&app.app_id)) {
-                    Some(i) => front.push(list.remove(i)),
+                    Some(i) => front.push(DesktopApp {
+                        pinned: true,
+                        ..list.remove(i)
+                    }),
                     None => front.push(DesktopApp {
                         app_id: pin.id.clone(),
-                        windows: Vec::new(),
+                        pinned: true,
+                        ..Default::default()
                     }),
                 }
             }
@@ -2034,8 +2059,38 @@ impl App {
             }
         }
         self.state.desktop_apps = apps;
+        self.state.window_monitors = self.window_monitors();
         self.sync_window_panels();
         self.mark_all_dirty();
+    }
+
+    /// The monitor each app window is on now. A minimized one is on none: it
+    /// stays where it was last seen, or where it will come back.
+    fn window_monitors(&self) -> HashMap<isize, isize> {
+        use windows::Win32::Graphics::Gdi::{
+            MONITOR_DEFAULTTONEAREST, MonitorFromRect, MonitorFromWindow,
+        };
+        let known = |monitor: &isize| self.state.monitors.iter().any(|(m, _)| m == monitor);
+        let windows = self.state.desktop_apps.iter().flatten();
+        windows
+            .flat_map(|app| app.windows.iter().copied())
+            .filter_map(|key| {
+                let hwnd = HWND(key as *mut _);
+                // SAFETY: Read-only queries; a closed window has no monitor.
+                let monitor = unsafe {
+                    if windows::Win32::UI::WindowsAndMessaging::IsIconic(hwnd).as_bool() {
+                        let last = self.state.window_monitors.get(&key).copied();
+                        last.filter(known).or_else(|| {
+                            let rect = tracker::normal_rect(key)?;
+                            Some(MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST).0 as isize)
+                        })
+                    } else {
+                        Some(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST).0 as isize)
+                    }
+                };
+                Some((key, monitor.filter(known)?))
+            })
+            .collect()
     }
 
     /// Keeps each open windows panel in step with the app's windows: a
@@ -2044,18 +2099,20 @@ impl App {
     fn sync_window_panels(&mut self) {
         let now = Instant::now();
         let scale = self.config.appearance.anim();
-        let apps = &self.state.desktop_apps;
-        let find = |app_id: &str| {
-            apps.iter()
+        let state = &self.state;
+        let config = &self.config;
+        let find = |app_id: &str, monitor: isize| {
+            state
+                .bar_apps(config, monitor)
+                .into_iter()
                 .flatten()
                 .find(|app| app.app_id == app_id && !app.windows.is_empty())
-                .cloned()
         };
         for screen in &mut self.screens {
             let Some((rect, shown)) = screen.window_app.clone() else {
                 continue;
             };
-            match find(&shown.app_id) {
+            match find(&shown.app_id, screen.monitor) {
                 Some(app) => {
                     if app.windows != shown.windows {
                         screen.window_app = Some((rect, app));
@@ -2919,13 +2976,14 @@ impl App {
         const NEW: u32 = 2;
         const CLOSE: u32 = 3;
         const END: u32 = 5;
+        const BRING: u32 = 6;
         let screen = &self.screens[i];
         let tile = screen
             .bar_state
             .app_tiles
             .iter()
             .find(|(rect, _)| rect.contains(lx, ly))
-            .map(|(_, app)| (app.app_id.clone(), app.windows.clone()));
+            .map(|(_, app)| app.clone());
         let on_lyrics = screen
             .hit_at(lx, ly, |k| {
                 matches!(k, HitKind::Scroll(Action::LyricsOffset(_)))
@@ -2935,8 +2993,12 @@ impl App {
             return self.lyrics_menu(i, x, y);
         }
         let mut from_launcher = false;
+        let mut elsewhere = Vec::new();
         let (app_id, windows) = match tile {
-            Some(found) => found,
+            Some(app) => {
+                elsewhere = app.elsewhere;
+                (app.app_id, app.windows)
+            }
             None => {
                 let action = screen
                     .hit_at(lx, ly, |k| matches!(k, HitKind::Click(_)))
@@ -2947,6 +3009,18 @@ impl App {
                 match action {
                     Some(Action::OpenTrayApp(path)) => {
                         return self.tray_menu(i, &path, x, y);
+                    }
+                    Some(Action::OpenFolder(crate::modules::bar::MORE)) => return,
+                    // One of the apps the bar has no room for.
+                    Some(action @ Action::ActivateApp { .. }) => {
+                        let hidden = &screen.bar_state.hidden;
+                        match hidden.iter().find(|(d, app)| app.action(*d) == action) {
+                            Some((_, app)) => {
+                                elsewhere.clone_from(&app.elsewhere);
+                                (app.app_id.clone(), app.windows.clone())
+                            }
+                            None => return,
+                        }
                     }
                     Some(Action::OpenFolder(k)) => {
                         return self.folder_menu(i, k, x, y);
@@ -3075,8 +3149,38 @@ impl App {
                 s.pin_to_bar
             },
         ))];
-        if !windows.is_empty() {
+        if !windows.is_empty() || !elsewhere.is_empty() {
             items.push(Some((NEW, s.new_window)));
+        }
+        // To the other monitors, or here from them.
+        let here = screen.monitor;
+        let others: Vec<(u32, isize, String)> = self
+            .state
+            .monitors
+            .iter()
+            .filter(|(monitor, _)| *monitor != here)
+            .map(|&(monitor, n)| {
+                let label = strings::word("move_to_monitor").replace("{}", &n.to_string());
+                (
+                    MONITOR_ITEMS + n.min(FOLDER_ITEMS - MONITOR_ITEMS - 1),
+                    monitor,
+                    label,
+                )
+            })
+            .collect();
+        if !windows.is_empty() && !others.is_empty() {
+            items.push(None);
+            items.extend(
+                others
+                    .iter()
+                    .map(|(id, _, label)| Some((*id, label.as_str()))),
+            );
+        }
+        if !elsewhere.is_empty() {
+            items.push(None);
+            items.push(Some((BRING, strings::word("bring_here"))));
+        }
+        if !windows.is_empty() {
             items.push(None);
             items.push(Some((
                 CLOSE,
@@ -3103,6 +3207,15 @@ impl App {
             Some(PIN) => self.perform(Action::TogglePin(app_id)),
             Some(n) if n >= FOLDER_ITEMS => {
                 self.toggle_in_folder((n - FOLDER_ITEMS) as usize, &app_id);
+            }
+            Some(BRING) => self.perform(Action::MoveWindows {
+                windows: elsewhere,
+                monitor: here,
+            }),
+            Some(n) if n >= MONITOR_ITEMS => {
+                if let Some(&(_, monitor, _)) = others.iter().find(|(id, _, _)| *id == n) {
+                    self.perform(Action::MoveWindows { windows, monitor });
+                }
             }
             Some(NEW) => self.perform(Action::Launch(app_id)),
             Some(CLOSE) => shell_launcher::close(&windows),
@@ -4820,16 +4933,6 @@ impl App {
                 open_uri("ms-settings:privacy-location");
             }
             Action::OpenPlayer => self.open_player(),
-            Action::CleanDrip(screen) => {
-                let level = self.state.drip.level(screen);
-                if level > 0.0 {
-                    self.state
-                        .drip
-                        .draining
-                        .insert(screen, (level, Instant::now()));
-                    self.mark_desks_dirty();
-                }
-            }
             Action::ToggleBluetooth => self.toggle_bluetooth(),
             Action::ToggleBattery => self.toggle_battery(),
             Action::ToggleKeyboard => self.toggle_keyboard(),
@@ -5039,6 +5142,10 @@ impl App {
             }
             Action::FocusWindow(hwnd) => shell_launcher::activate(&[hwnd]),
             Action::CloseWindow(hwnd) => shell_launcher::close(&[hwnd]),
+            // The bars follow within a second (see `tick`).
+            Action::MoveWindows { windows, monitor } => {
+                shell_launcher::move_to_monitor(&windows, monitor);
+            }
             Action::TogglePin(app_id) => self.toggle_pin(&app_id),
             Action::NewFolder => self.ask_folder_name(None),
             Action::OpenFolder(k) => {
@@ -5187,14 +5294,24 @@ impl App {
     /// put away when it has only one. `new`: another window of it.
     fn app_key(&mut self, index: usize, new: bool) {
         let desktop = self.state.desktops.current;
-        let Some(app) = self
+        // With a bar per monitor, the one under the pointer, or the one
+        // showing the numbers.
+        let monitor = self
             .state
-            .desktop_apps
-            .get(desktop)
-            .and_then(|apps| apps.get(index))
-            .cloned()
-        else {
+            .numbers_on
+            .filter(|_| self.state.app_numbers)
+            .or_else(|| self.pointer_screen().map(|i| self.screens[i].monitor));
+        let Some(app) = monitor.and_then(|monitor| {
+            let mut apps = self.state.bar_apps(&self.config, monitor);
+            let list = apps.get_mut(desktop).filter(|list| index < list.len())?;
+            Some(list.swap_remove(index))
+        }) else {
             return;
+        };
+        let windows = if app.windows.is_empty() {
+            &app.elsewhere
+        } else {
+            &app.windows
         };
         self.close_keyboard_drawers();
         // Windows lets only who had the last input bring a window forward,
@@ -5202,14 +5319,14 @@ impl App {
         shell_launcher::claim_input();
         if new {
             self.perform(Action::Launch(app.app_id));
-        } else if app.windows.is_empty() {
+        } else if windows.is_empty() {
             let now = Instant::now();
             if !starting(self.app_key_launch.as_ref(), &app.app_id, now) {
                 self.app_key_launch = Some((app.app_id.clone(), now));
                 self.perform(Action::Launch(app.app_id));
             }
         } else {
-            self.activate_app(desktop, &app.windows);
+            self.activate_app(desktop, windows);
         }
     }
 
@@ -5217,6 +5334,9 @@ impl App {
     fn show_app_numbers(&mut self, show: bool) {
         if self.state.app_numbers != show {
             self.state.app_numbers = show;
+            self.state.numbers_on = (show && self.state.bars_differ(&self.config))
+                .then(|| self.pointer_screen().map(|i| self.screens[i].monitor))
+                .flatten();
             hotkeys::set_numbers_shown(show);
             self.mark_all_dirty();
         }
@@ -5895,36 +6015,6 @@ impl App {
             }
             Event::Timer(TIMER_LYRICS) => self.sync_lyrics(),
             Event::Timer(TIMER_DESK_ANIM) => self.desk_anim_tick(),
-            Event::Timer(TIMER_AVATAR) => {
-                use crate::modules::bar::{HEARTBEAT, HEARTBEAT_STILL, avatar_time};
-                // Only while it beats: between beats the picture is still,
-                // and nothing wakes the shell.
-                let phase = avatar_time() % HEARTBEAT;
-                let rests = phase >= HEARTBEAT_STILL;
-                if rests != self.avatar_rests {
-                    self.avatar_rests = rests;
-                    let next = if rests {
-                        ((HEARTBEAT - phase) * 1000.0) as u32 + 1
-                    } else {
-                        AVATAR_EVERY
-                    };
-                    // SAFETY: Retimes our own window's timer.
-                    unsafe { SetTimer(Some(self.control), TIMER_AVATAR, next, None) };
-                }
-                // The music draws the bar again anyway.
-                let follows =
-                    self.spectrum.is_some() && (self.config.appearance.neon() || self.bar_music());
-                if !rests && !follows {
-                    for screen in &mut self.screens {
-                        if screen.is_fullscreen || screen.bar_state.power.is_none() {
-                            continue;
-                        }
-                        // The control centre shows it too.
-                        screen.dirty |= screen.session.wanted;
-                        screen.beat = true;
-                    }
-                }
-            }
             Event::Timer(TIMER_WAVE) => {
                 for screen in &mut self.screens {
                     screen.dirty |= screen.lyrics.wanted;
@@ -6546,13 +6636,16 @@ impl App {
         }
     }
 
-    /// Whether the bar shows the music item.
+    /// Whether the bar shows the music item: only along the top or the
+    /// bottom, as a side bar has no room for it.
     fn bar_music(&self) -> bool {
-        self.config
-            .bar
-            .entries
-            .iter()
-            .any(|e| e.enabled && e.id == "music")
+        matches!(self.config.bar.side, Side::Top | Side::Bottom)
+            && self
+                .config
+                .bar
+                .entries
+                .iter()
+                .any(|e| e.enabled && e.id == "music")
     }
 
     /// Starts the sound's analysis while a song plays and an audio
@@ -6571,12 +6664,14 @@ impl App {
             || (self.bar_music() && self.config.appearance.glass())
             || dashboard_music
             || self.screens.iter().any(|s| s.session.wanted)
-            || self
-                .config
-                .desktop
-                .widgets
-                .iter()
-                .any(|w| w.kind == "visualizer");
+            // Not under windows that cover the desktop.
+            || (self.desks.iter().any(|d| !d.covered || d.raised())
+                && self
+                    .config
+                    .desktop
+                    .widgets
+                    .iter()
+                    .any(|w| w.kind == "visualizer"));
         let wanted = playing && shown;
         if wanted == self.spectrum.is_some() {
             return;
@@ -6734,6 +6829,12 @@ impl App {
                     }
                 }
             }
+        }
+        // A window taken to another monitor by its program or by a key.
+        if self.state.bars_differ(&self.config)
+            && self.window_monitors() != self.state.window_monitors
+        {
+            self.refresh_desktops();
         }
         // A release of the Windows key the hook missed (the lock screen).
         if self.state.app_numbers && !hotkeys::win_held() {
@@ -7131,7 +7232,11 @@ impl App {
                         .find(|(_, n)| *n == k)
                         .map(|(r, _)| *r)
                 });
-                let over_bubble = screen.folder.wanted
+                // The last hidden app closed, or there is room again.
+                let gone = screen.bar_state.folder_open == Some(crate::modules::bar::MORE)
+                    && screen.bar_state.hidden.is_empty();
+                let over_bubble = !gone
+                    && screen.folder.wanted
                     && free_for(BarSpot::Folder)
                     && bubble_reached(pointer, p.folder.content, anchor, bar_edge);
                 if let Some((_, k)) = tile
@@ -7276,7 +7381,7 @@ impl App {
         let mut lost = false;
         for screen in &mut self.screens {
             let moving = screen.animating(now);
-            if !(screen.dirty || screen.tick || screen.beat || moving) {
+            if !(screen.dirty || screen.tick || moving) {
                 continue;
             }
             let tokens = Tokens::for_scale(&self.config, screen.scale);
@@ -7390,10 +7495,10 @@ impl App {
         animating
     }
 
-    /// Runs the quick timers only while something needs them, so an idle
-    /// shell sleeps in its message loop until something happens: the
-    /// pointer poll while the mouse has just moved or something on the
-    /// screens moves on its own, the avatar's beat while it shows.
+    /// Runs the quick timer only while something needs it, so an idle shell
+    /// sleeps in its message loop until something happens: the pointer poll
+    /// while the mouse has just moved or something on the screens moves on
+    /// its own.
     pub fn keep_polling(&mut self) {
         let now = Instant::now();
         let launcher = self.screens.iter().any(|s| s.launcher.wanted);
@@ -7425,26 +7530,16 @@ impl App {
                 .iter()
                 .any(|s| s.drag.is_some() || s.pressed.is_some())
             || self.desks.iter().any(|d| d.drag.is_some());
-        let avatar =
-            self.state.avatar.is_some() && self.screens.iter().any(|s| s.bar_state.power.is_some());
-        for (timer, want, running, every) in [
-            (TIMER_POLL, poll, &mut self.poll_running, 33),
-            (TIMER_AVATAR, avatar, &mut self.avatar_running, AVATAR_EVERY),
-        ] {
-            if want == *running {
-                continue;
-            }
-            *running = want;
-            if timer == TIMER_AVATAR {
-                self.avatar_rests = false;
-            }
-            // SAFETY: Starts or stops a timer on our own window.
-            unsafe {
-                if want {
-                    SetTimer(Some(self.control), timer, every, None);
-                } else {
-                    let _ = KillTimer(Some(self.control), timer);
-                }
+        if poll == self.poll_running {
+            return;
+        }
+        self.poll_running = poll;
+        // SAFETY: Starts or stops a timer on our own window.
+        unsafe {
+            if poll {
+                SetTimer(Some(self.control), TIMER_POLL, 33, None);
+            } else {
+                let _ = KillTimer(Some(self.control), TIMER_POLL);
             }
         }
     }
@@ -7453,7 +7548,7 @@ impl App {
         let now = Instant::now();
         self.screens
             .iter()
-            .any(|s| s.dirty || s.tick || s.beat || s.animating(now))
+            .any(|s| s.dirty || s.tick || s.animating(now))
             || self.desk_wants_frame()
     }
 }

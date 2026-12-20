@@ -263,6 +263,9 @@ section!(Workspaces {
     active_indicator: bool = true,
     show_windows: bool = true,
     max_window_icons: u32 = 10,
+    /// With several monitors, each bar shows the apps open on its own (and
+    /// the pins); otherwise every bar shows them all.
+    per_monitor: bool = true,
 });
 
 section!(BarClock {
@@ -486,7 +489,7 @@ section!(
         /// brings its top closer and sends the bottom back. Combines with
         /// `tilt`.
         tilt_y: f32 = 0.0,
-        /// How fast a `drip` music widget drips and fills the desktop:
+        /// How fast a `drip` music widget drips:
         /// `slow`, `normal` or `fast`.
         drip: String = "normal".into(),
         /// A clock behind what stands out in the wallpaper.

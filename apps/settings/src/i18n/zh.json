@@ -250,6 +250,7 @@
   "logoCustom": "你的图片",
   "logoDefault": "Norbanner 标志",
   "workspacesApps": "每个工作区的应用",
+  "workspacesPerMonitor": "每个显示器只显示自己的应用",
   "wallpaperFromPc": "从我的电脑",
   "wallpaperFromPcLabel": "从此电脑选择图片、GIF 或视频",
   "desktop": "桌面",

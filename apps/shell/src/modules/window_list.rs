@@ -6,6 +6,7 @@
 //! bars and the buttons), with the ✕ beside the app's name.
 
 use norbanner_core::geom::Rect;
+use norbanner_theme::Color;
 
 use crate::{
     actions::Action,
@@ -65,7 +66,21 @@ pub fn size(ui: &Ctx, app: Option<&DesktopApp>) -> (f32, f32) {
     (w, h)
 }
 
-pub fn draw(ui: &mut Ui, rect: Rect, app: Option<&DesktopApp>) {
+/// The button that takes a window to monitor `number`: a little screen with
+/// its number.
+fn monitor_button(ui: &mut Ui, r: Rect, number: u32, ink: Color, action: Action) {
+    ui.button(r, r.w / 2.0, ink, action);
+    let (x, y) = r.center();
+    let (w, h) = (r.w * 0.62, r.h * 0.46);
+    let screen = Rect::new(x - w / 2.0, y - h / 2.0 - r.h * 0.05, w, h);
+    ui.p.outline(screen, h * 0.22, 1.3, ink);
+    let foot = Rect::new(x - w * 0.22, screen.bottom() + h * 0.16, w * 0.44, 1.5);
+    ui.p.rect(foot, 0.75, ink);
+    let text = TextStyle::new(h * 0.78).weight(700.0).center();
+    ui.p.text(&number.to_string(), screen, text, ink);
+}
+
+pub fn draw(ui: &mut Ui, rect: Rect, app: Option<&DesktopApp>, monitor: isize) {
     let Some(app) = app else { return };
     let t = *ui.t;
     let pal = *ui.pal;
@@ -177,6 +192,29 @@ pub fn draw(ui: &mut Ui, rect: Rect, app: Option<&DesktopApp>) {
             },
             Action::CloseWindow(hwnd),
         );
+        // With several monitors: to the next one.
+        let mut free = close.x;
+        let next = ui.state.next_monitor(
+            ui.state
+                .window_monitors
+                .get(&hwnd)
+                .copied()
+                .unwrap_or(monitor),
+        );
+        if let Some((to, number)) = next {
+            let button = Rect::new(close.x - close_side, close.y, close_side, close_side);
+            let ink = if hovered || is_front {
+                pal.on_surface
+            } else {
+                pal.on_surface_variant.with_alpha(0.6)
+            };
+            let action = Action::MoveWindows {
+                windows: vec![hwnd],
+                monitor: to,
+            };
+            monitor_button(ui, button, number, ink, action);
+            free = button.x;
+        }
         // The window's picture, or the app's icon until there is one (and
         // for minimized windows, which cannot draw themselves).
         let thumb = Rect::new(row.x + t.padding.medium, row.y + (row.h - th) / 2.0, tw, th);
@@ -212,7 +250,7 @@ pub fn draw(ui: &mut Ui, rect: Rect, app: Option<&DesktopApp>) {
             Rect::new(
                 text_x,
                 row.y + t.padding.small,
-                close.x - text_x - t.spacing.small,
+                free - text_x - t.spacing.small,
                 row.h - t.padding.small * 2.0,
             ),
             TextStyle::new(t.font.smaller)
