@@ -375,13 +375,6 @@ pub fn draw(
             edge,
         );
     }
-    // The liquid the drip music widgets left, under the widgets.
-    let sources: Vec<(Rect, &Widget)> = widgets
-        .iter()
-        .filter(|w| w.screen == view.screen && w.kind == "music" && w.style == "drip")
-        .map(|w| (rect_of(w, bounds, safe), w))
-        .collect();
-    crate::modules::drip::pool(ui, bounds, view.screen, &sources);
     if view.editing {
         ui.p.rect(bounds, 0.0, Color::rgba(0.0, 0.0, 0.0, 0.3));
         grid(ui, bounds);
@@ -500,13 +493,13 @@ fn draw_one(
 }
 
 /// Whether the widget moves all the time while a song plays, within its own
-/// place (the drip card runs all over the screen).
+/// place.
 pub fn moves_with_music(widget: &Widget) -> bool {
     match widget.kind.as_str() {
         "lyrics" | "visualizer" => true,
         "music" => matches!(
             widget.style.as_str(),
-            "crystal" | "wave" | "vinyl" | "pill" | "spectrum" | "record"
+            "crystal" | "wave" | "vinyl" | "pill" | "spectrum" | "record" | "drip"
         ),
         _ => false,
     }
@@ -525,12 +518,6 @@ pub fn moving(
     let touch = |a: &Rect, b: &Rect| {
         a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom()
     };
-    if widgets
-        .iter()
-        .any(|w| w.kind == "music" && w.style == "drip")
-    {
-        return Vec::new();
-    }
     let mut out = Vec::new();
     for &(i, r) in placed {
         let Some(widget) = widgets.get(i) else {
@@ -2137,8 +2124,8 @@ pub(crate) fn music_front_at(ui: &mut Ui, widget: &Widget, card: Rect, r: Rect, 
 }
 
 /// Drip: a card of dark liquid glass with the cover inside it, the names,
-/// the progress and the controls at its foot; its drips fall to the bottom
-/// of the screen (see `drip`).
+/// the progress and the controls at its foot; its drips hang
+/// under it (see `drip`).
 fn music_drip(ui: &mut Ui, widget: &Widget, card: Rect) {
     let t = *ui.t;
     let (main, _, _) = accent(ui, widget);

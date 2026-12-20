@@ -105,9 +105,6 @@ pub enum Action {
     /// Brings the app that is playing to the front (opens it if it has no
     /// window): a click on a song's cover.
     OpenPlayer,
-    /// Cleans up the liquid the drip music widget left on this screen
-    /// (by number).
-    CleanDrip(u32),
     /// Opens or closes the Bluetooth panel beside the bar's Bluetooth icon.
     ToggleBluetooth,
     /// Opens or closes the battery panel beside the bar's battery icon.
@@ -152,6 +149,11 @@ pub enum Action {
     /// Puts the update bubble away until a newer version still.
     DismissUpdate,
     FocusWindow(isize),
+    /// Takes these windows to this monitor, and forward.
+    MoveWindows {
+        windows: Vec<isize>,
+        monitor: isize,
+    },
     /// Asks a window to close, as its own close button does.
     CloseWindow(isize),
     /// Pins an app to the bar, or unpins it (an app's id or a window's).

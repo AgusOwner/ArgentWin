@@ -2141,20 +2141,6 @@ fn turned(r: Rect, degrees: f32, pitch: f32) -> windows_numerics::Matrix4x4 {
         * windows_numerics::Matrix4x4::translation(cx, cy, 0.0)
 }
 
-/// Where the point `(x, y)` of a widget in `r` shows once it is turned.
-pub fn turned_point(r: Rect, degrees: f32, pitch: f32, (x, y): (f32, f32)) -> (f32, f32) {
-    if degrees.abs() < 0.5 && pitch.abs() < 0.5 {
-        return (x, y);
-    }
-    let m = turned(r, degrees, pitch);
-    let (px, py) = (x - r.x, y - r.y);
-    let w = (px * m.M14 + py * m.M24 + m.M44).max(0.05);
-    (
-        r.x + (px * m.M11 + py * m.M21 + m.M41) / w,
-        r.y + (px * m.M12 + py * m.M22 + m.M42) / w,
-    )
-}
-
 /// A turn of `degrees` around the horizontal axis (row vectors, as
 /// Direct2D's): positive brings the top closer.
 fn rotation_x(degrees: f32) -> windows_numerics::Matrix4x4 {
