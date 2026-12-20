@@ -6,6 +6,26 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.2.11]
+
+### English
+
+- **Solid settings**: the settings window no longer turns to glass with liquid glass on, so its words always read well.
+- **A second bar for the apps that do not fit**: the "›" button now opens a second bar beside the first, with the icons in a single column that grows down, instead of a large box. It keeps clear of the other panels and of the update bubble.
+- **Memory given back after every panel**: not only the launcher, the dashboard and the session panel, but any bubble or preview returns its memory when it closes. While nothing is open, it is given back every five minutes too.
+- **No more storm of lyrics lookups**: without a connection, a failed lookup was repeated hundreds of times in seconds and used the processor. It now waits longer after each failure.
+- **An animated wallpaper taken off leaves nothing behind**: Windows' video player closes with it, with its threads and memory. With a picture as the wallpaper, nothing of it starts.
+- **Covered, a video wallpaper gives its memory back**: after ten seconds behind the windows its player closes, and it goes on from where it was when the desktop shows again.
+
+### Español
+
+- **Ajustes sólidos**: la ventana de ajustes ya no se vuelve de cristal con el cristal líquido activado, así sus textos siempre se leen bien.
+- **Una segunda barra para las apps que no caben**: el botón «›» abre ahora una segunda barra al lado de la primera, con los iconos en una sola columna que crece hacia abajo, en vez de un cajón grande. No se encima con los demás paneles ni con el aviso de actualización.
+- **Memoria devuelta tras cada panel**: no solo el lanzador, el panel principal y el de sesión; cualquier burbuja o vista previa devuelve su memoria al cerrarse. Mientras no hay nada abierto, también se devuelve cada cinco minutos.
+- **Sin avalancha de búsquedas de letras**: sin conexión, una búsqueda fallida se repetía cientos de veces en segundos y gastaba procesador. Ahora espera más tras cada fallo.
+- **Un fondo animado que quitas no deja nada**: el reproductor de vídeo de Windows se cierra con él, con sus hilos y su memoria. Con una imagen como fondo, nada de eso arranca.
+- **Tapado, un fondo de vídeo devuelve su memoria**: a los diez segundos detrás de las ventanas se cierra su reproductor, y sigue donde iba cuando el escritorio vuelve a verse.
+
 ## [0.2.10]
 
 ### English
