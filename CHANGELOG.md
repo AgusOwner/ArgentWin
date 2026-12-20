@@ -6,6 +6,18 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.2.12]
+
+### English
+
+- **Custom colours that are really yours**: Settings → Appearance → Custom opens a colour editor for the main, secondary, tertiary, background and text colours. They are used exactly as you pick them; text only shifts when it would not be readable.
+- **Smoother while it starts**: listing the apps and reading their icons now gives way to the interface and to other programs, and no longer slows Norbanner's animations down.
+
+### Español
+
+- **Colores personalizados de verdad**: Configuración → Apariencia → Personalizado abre un editor para el color principal, el secundario, el terciario, el fondo y el texto. Se usan tal cual los eliges; el texto solo se ajusta si no se podría leer.
+- **Más fluido al arrancar**: listar las apps y leer sus iconos ahora cede el paso a la interfaz y a los demás programas, y ya no frena las animaciones de Norbanner.
+
 ## [0.2.11]
 
 ### English
