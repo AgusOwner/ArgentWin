@@ -173,54 +173,6 @@ fn frame_cost() -> Result<()> {
         "wallpaper engine {:.3} Mcycles",
         (mega_cycles() - before) / 100.0
     );
-    // Nothing but the picture on the bar, beating.
-    let picture = norbanner_shell::icons::IconImage {
-        width: 96,
-        height: 96,
-        bgra: vec![200; 96 * 96 * 4],
-    };
-    state.avatar = Some(Arc::new(picture));
-    for (name, whole) in [("the bar's heart, whole", true), ("the bar's heart", false)] {
-        cost(&gpu, name, |_| {
-            screen.dirty = whole;
-            screen.beat = true;
-            let _ = screen.draw(
-                &gpu,
-                &config,
-                &tokens,
-                &palette,
-                &state,
-                &launcher,
-                &session,
-                Instant::now(),
-            );
-        });
-    }
-    // The heart alone, between two beats.
-    use crate::modules::bar::{HEARTBEAT, HEARTBEAT_STILL, avatar_time};
-    while !(HEARTBEAT_STILL..HEARTBEAT_STILL + 0.5).contains(&(avatar_time() % HEARTBEAT)) {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let mut pictures = Vec::new();
-    for whole in [true, false] {
-        screen.dirty = true;
-        for _ in 0..7 {
-            screen.beat = true;
-            screen.draw(
-                &gpu,
-                &config,
-                &tokens,
-                &palette,
-                &state,
-                &launcher,
-                &session,
-                Instant::now(),
-            )?;
-            screen.dirty = whole;
-        }
-        pictures.push(screen.surface.pixels(&gpu)?);
-    }
-    println!("the bar's heart: differs by {:?}", apart(&pictures));
     let all = config.desktop.widgets.clone();
     let mut sets = vec![("desktop, no widgets".to_string(), Vec::new())];
     sets.extend(

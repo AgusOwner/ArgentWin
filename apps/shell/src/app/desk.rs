@@ -393,7 +393,7 @@ impl App {
                 .desktop
                 .widgets
                 .iter()
-                .any(|w| (w.kind == "music" && w.style == "drip") || widgets::moves_with_music(w))
+                .any(widgets::moves_with_music)
     }
 
     /// Hovers and drops fading, items dragged, a wallpaper fading in.
@@ -408,7 +408,6 @@ impl App {
                 .is_some_and(|(_, since)| now.duration_since(*since) < widgets::HOVER_TIME);
         let dragging = self.desk_icon_drag.as_ref().is_some_and(|d| d.moved)
             || self.desk_fence_drag.as_ref().is_some_and(|d| d.moved);
-        let draining = !self.state.drip.draining.is_empty();
         // A flip clock turning its cards.
         let flipping = self
             .config
@@ -419,63 +418,17 @@ impl App {
         let wallpaper = self.state.wallpaper_before.is_some();
         // The drip card, while its shaders are made.
         let liquid = crate::render::gel::awaited();
-        fading || dragging || draining || flipping || wallpaper || liquid
+        fading || dragging || flipping || wallpaper || liquid
     }
 
-    /// Moves the drip widgets' liquid on: while a song plays it drips and
-    /// rises, at the fastest rhythm of each screen's drip widgets; a screen
-    /// being cleaned up drains. Saved now and then, so it is still there
-    /// after a restart.
+    /// Moves the drip widgets' liquid on while a song plays.
     pub(super) fn drip_tick(&mut self, now: Instant) {
-        use crate::modules::drip;
         let dt = self.drip_last.map_or(0.0, |last| {
             now.saturating_duration_since(last).as_secs_f32()
         });
         self.drip_last = Some(now);
-        let playing = self.state.media.as_ref().is_some_and(|t| t.playing);
-        let mut changed = false;
-        if playing {
-            let mut fills: Vec<(u32, f32)> = Vec::new();
-            for w in &self.config.desktop.widgets {
-                if w.kind == "music" && w.style == "drip" {
-                    let fill = drip::fill_time(&w.drip);
-                    match fills.iter_mut().find(|(s, _)| *s == w.screen) {
-                        Some((_, f)) => *f = f.min(fill),
-                        None => fills.push((w.screen, fill)),
-                    }
-                }
-            }
-            if !fills.is_empty() {
-                self.state.drip.clock += dt.min(0.25);
-            }
-            for (screen, fill) in fills {
-                if self.state.drip.draining.contains_key(&screen) {
-                    continue;
-                }
-                let level = self.state.drip.levels.entry(screen).or_insert(0.0);
-                let next = (*level + dt.min(30.0) / fill * drip::MAX_LEVEL).min(drip::MAX_LEVEL);
-                changed |= next != *level;
-                *level = next;
-            }
-        }
-        let mut drained = Vec::new();
-        for (&screen, &(from, since)) in &self.state.drip.draining {
-            let k =
-                (now.saturating_duration_since(since).as_secs_f32() / drip::DRAIN_TIME).min(1.0);
-            self.state.drip.levels.insert(screen, from * (1.0 - k * k));
-            if k >= 1.0 {
-                drained.push(screen);
-            }
-        }
-        for screen in drained {
-            self.state.drip.draining.remove(&screen);
-            self.state.drip.levels.remove(&screen);
-            drip::save(&self.state.drip.levels);
-            self.mark_desks_dirty();
-        }
-        if changed && now.saturating_duration_since(self.drip_saved).as_secs() >= 20 {
-            self.drip_saved = now;
-            drip::save(&self.state.drip.levels);
+        if self.state.media.as_ref().is_some_and(|t| t.playing) {
+            self.state.drip.clock += dt.min(0.25);
         }
     }
 
@@ -1610,13 +1563,6 @@ impl App {
                     })
                     .collect(),
             ));
-            if self.state.drip.level(widget.screen) > 0.0 {
-                entries.push(Entry::Icon(
-                    3,
-                    word("drip_clean").into(),
-                    crate::icons::CLEANING_SERVICES,
-                ));
-            }
         }
         entries.push(Entry::SubIcon(
             word("menu_tilt").into(),
@@ -1673,7 +1619,6 @@ impl App {
         match chosen {
             1 => self.perform(Action::Desk(Desk::Edit(!self.desk_editing))),
             2 => self.perform(Action::Desk(Desk::Remove(index))),
-            3 => self.perform(Action::CleanDrip(widget.screen)),
             4 => self.perform(Action::Desk(Desk::NotesFolder)),
             5 => self.perform(Action::Desk(Desk::ToggleDepth(index))),
             6 => self.perform(Action::Desk(Desk::ToggleDate(index))),
@@ -1815,17 +1760,6 @@ impl App {
                 Entry::Icon(13, word("live_wallpaper_off").into(), crate::icons::CLOSE),
             );
         }
-        let number = self.desk_number(i);
-        if self.state.drip.level(number) > 0.0 {
-            entries.insert(
-                4,
-                Entry::Icon(
-                    10,
-                    word("drip_clean").into(),
-                    crate::icons::CLEANING_SERVICES,
-                ),
-            );
-        }
         if self
             .config
             .desktop
@@ -1858,7 +1792,7 @@ impl App {
         match chosen {
             n if (600..607).contains(&n) => {
                 let kind = widgets::KINDS[(n - 600) as usize].to_string();
-                self.perform(Action::Desk(Desk::Add(kind, number)));
+                self.perform(Action::Desk(Desk::Add(kind, self.desk_number(i))));
             }
             1 => self.perform(Action::Desk(Desk::Edit(!self.desk_editing))),
             3 => {
@@ -1878,7 +1812,6 @@ impl App {
             }
             8 => self.perform(Action::OpenSettings),
             9 => self.sync_layouts(),
-            10 => self.perform(Action::CleanDrip(number)),
             11 => self.perform(Action::ToggleNeon),
             14 => self.perform(Action::ToggleLiquidGlass),
             // An animated wallpaper: a GIF or a video, behind everything.
