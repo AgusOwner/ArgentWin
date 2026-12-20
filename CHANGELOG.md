@@ -16,6 +16,26 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - **Ventanas y reproductor juntos en la tarjeta de una app que suena**: al pasar el ratón por una app de la barra con varias ventanas mientras reproduce o tiene en pausa audio o vídeo, la tarjeta muestra las imágenes de las ventanas como siempre, con el reproductor debajo. Cada fila de ventana tiene su propio botón de cerrar. Con el reproductor, la tarjeta lista hasta 5 ventanas en lugar de 6.
 
+## [0.2.10]
+
+### English
+
+- **A bar for each monitor**: with several monitors, each bar shows only the apps open on its own, plus the pinned ones. Win+number opens the apps of the bar where the pointer is. To see every app on every bar as before, turn off "Each monitor shows its apps" in the settings.
+- **Move windows between monitors**: right click an app and choose the monitor, or "Bring to this monitor", or press the monitor's number in the panel with the app's windows. A window keeps its place and fits the other screen, and a maximized one stays maximized.
+- **The apps that do not fit**: when more apps are open than the bar shows, a button under the folders' "+" says how many are left and shows them.
+- **The drip stays in its widget**: its drops fade out at the widget's foot and no longer fill the screen.
+- **A still avatar**: the bar's and the session panel's avatar no longer pulse.
+- **Less work in the background**: the sound is analysed for the desktop's visualizer only while the desktop shows.
+
+### Español
+
+- **Una barra para cada monitor**: con varios monitores, cada barra muestra solo las apps abiertas en el suyo, más las fijadas. Win+número abre las apps de la barra donde está el ratón. Para ver todas las apps en todas las barras, como antes, desactiva «Cada monitor muestra sus apps» en los ajustes.
+- **Mover ventanas entre monitores**: haz clic derecho en una app y elige el monitor, o «Traer a este monitor», o pulsa el número del monitor en el panel con las ventanas de la app. La ventana conserva su lugar y se ajusta a la otra pantalla, y una maximizada sigue maximizada.
+- **Las apps que no caben**: cuando hay más apps abiertas de las que muestra la barra, un botón bajo el «+» de las carpetas dice cuántas faltan y las muestra.
+- **El goteo se queda en su widget**: las gotas se desvanecen al pie del widget y ya no llenan la pantalla.
+- **Un avatar quieto**: el avatar de la barra y el del panel de sesión ya no tienen pulso.
+- **Menos trabajo en segundo plano**: el sonido se analiza para el visualizador del escritorio solo mientras se ve el escritorio.
+
 ## [0.2.9]
 
 ### English

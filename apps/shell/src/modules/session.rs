@@ -17,7 +17,7 @@ use crate::{
     icons,
     media::Control,
     modules::{
-        bar::{equalizer, network_icon, pulsing_avatar, volume_icon},
+        bar::{avatar, equalizer, network_icon, volume_icon},
         wifi::spin,
     },
     render::paint::TextStyle,
@@ -148,7 +148,7 @@ fn header(ui: &mut Ui, r: Rect, u: f32, session: &SessionState) {
     let side = r.h * 0.9;
     let picture = Rect::new(r.x + 4.0 * u, r.y + (r.h - side) / 2.0, side, side);
     match ui.state.avatar.clone() {
-        Some(image) => pulsing_avatar(ui, picture, &image, (pal.primary, pal.tertiary), false),
+        Some(image) => avatar(ui, picture, &image, (pal.primary, pal.tertiary), false),
         None => {
             let (cx, cy) = picture.center();
             ui.p.icon(icons::ACCOUNT_CIRCLE, cx, cy, side, 1.0, pal.primary);
