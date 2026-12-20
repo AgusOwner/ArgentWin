@@ -6,6 +6,20 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.2.13]
+
+### English
+
+- **A bar clock that reads**: the hours are in the main colour and the minutes in the text colour, each plain. They used to fade from the main colour into the third one, which disappeared into the bar when it was dark.
+- **The app's name, plain too**: the name of the open app on the bar is in the main colour, so its last letters no longer fade away.
+- **Gradients that never fade into the bar**: the battery, the power button, the profile picture and the line under the active app use a lighter main colour when the third colour does not stand out on the bar.
+
+### Español
+
+- **Un reloj de la barra que se lee**: las horas van en el color principal y los minutos en el del texto, cada uno sólido. Antes pasaban del color principal al tercero, que se perdía en la barra cuando era oscuro.
+- **El nombre de la app, también sólido**: el nombre de la app abierta en la barra va en el color principal, y sus últimas letras ya no se apagan.
+- **Degradados que nunca se pierden en la barra**: la batería, el botón de encendido, la foto de perfil y la línea bajo la app activa usan un color principal más claro cuando el tercer color no destaca sobre la barra.
+
 ## [0.2.12]
 
 ### English
