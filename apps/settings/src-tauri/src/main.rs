@@ -121,7 +121,20 @@ async fn scheme_preview(
             .into_iter()
             .find(|v| v.id() == theme.variant)
             .unwrap_or_default();
-        let p = norbanner_theme::Theme::from_source(source, dark, variant).palette;
+        let custom = if theme.source == SchemeSource::Custom {
+            norbanner_theme::Custom {
+                primary: norbanner_config::parse_hex(&theme.source_color),
+                secondary: norbanner_config::parse_hex(&theme.custom_secondary),
+                tertiary: norbanner_config::parse_hex(&theme.custom_tertiary),
+                surface: norbanner_config::parse_hex(&theme.custom_surface),
+                text: norbanner_config::parse_hex(&theme.custom_text),
+            }
+        } else {
+            norbanner_theme::Custom::default()
+        };
+        let p = norbanner_theme::Theme::from_source(source, dark, variant)
+            .customized(&custom)
+            .palette;
         let roles = [
             ("source", norbanner_theme::Color::from_u32(source)),
             ("primary", p.primary),

@@ -1562,6 +1562,7 @@ impl App {
                     let _ = tx.send(Work::Avatar(avatar));
                 }
                 notify();
+                crate::pace::in_background();
                 let apps = norbanner_shell::apps::list();
                 // The bar's own pins once it has them, else the taskbar's.
                 let pins = match &own_pins {
@@ -1809,11 +1810,31 @@ impl App {
             SchemeSource::Custom => norbanner_config::parse_hex(&self.config.theme.source_color),
         }
         .unwrap_or(norbanner_theme::DEFAULT_SOURCE);
-        self.theme = Theme::from_source(source, dark, variant);
-        self.theme_other = Theme::from_source(source, !dark, variant);
+        let picked = &self.config.theme;
+        let custom = if picked.source == SchemeSource::Custom {
+            norbanner_theme::Custom {
+                primary: norbanner_config::parse_hex(&picked.source_color),
+                secondary: norbanner_config::parse_hex(&picked.custom_secondary),
+                tertiary: norbanner_config::parse_hex(&picked.custom_tertiary),
+                surface: norbanner_config::parse_hex(&picked.custom_surface),
+                text: norbanner_config::parse_hex(&picked.custom_text),
+            }
+        } else {
+            norbanner_theme::Custom::default()
+        };
+        // The opposite theme is for what needs the other contrast: it takes
+        // the accents, not the background and its text.
+        let accents = norbanner_theme::Custom {
+            surface: None,
+            text: None,
+            ..custom
+        };
+        self.theme = Theme::from_source(source, dark, variant).customized(&custom);
+        self.theme_other =
+            Theme::from_source(source, !self.theme.dark, variant).customized(&accents);
         if self.config.theme.liquid_glass {
-            self.theme.palette = self.theme.palette.liquid(dark);
-            self.theme_other.palette = self.theme_other.palette.liquid(!dark);
+            self.theme = self.theme.liquid(&custom);
+            self.theme_other = self.theme_other.liquid(&accents);
         }
         // The glass bends the sharp wallpaper, which is otherwise loaded
         // only for Norbanner's own desktop.
@@ -2509,6 +2530,7 @@ impl App {
         let _ = thread::Builder::new().name("apps".into()).spawn(move || {
             // SAFETY: COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+            crate::pace::in_background();
             let apps = norbanner_shell::apps::list();
             let pins = match &own_pins {
                 Some(ids) => norbanner_shell::pins::configured(ids),

@@ -7,21 +7,20 @@ import {
   editDesktop, openReleaseNotes, openRepository, pickLogo, saveConfig, schemePreview, setAutostart,
   DESKTOP_ICON_SIZES, HOVER_EFFECTS, LYRICS_ANIMATIONS, VARIANTS, type Config, type DesktopIconSize, type HoverEffect, type LyricsAnimation, type Palette, type Patch, type UpdateInfo,
 } from "./config";
-import { Card, ColourInput, ListEditor, Row, Segmented, Select, Slider, Stepper, SubRow, Toggle, VisualChoices } from "./controls";
+import { Card, ListEditor, Row, Segmented, Select, Slider, Stepper, SubRow, Toggle, VisualChoices } from "./controls";
 import { LANGUAGE_OPTIONS, resolveLanguage, textsFor, type Texts } from "./i18n";
 import { UpdateBanner } from "./UpdateBanner";
 import { WallpaperGallery } from "./WallpaperGallery";
 import { AnimatedWallpaper, WallpaperFolderCard } from "./WallpaperSettings";
 import { CommandShortcuts } from "./CommandShortcuts";
 import { showShortcut } from "./shortcuts";
+import { ColourEditor } from "./ColourEditor";
 import { DesktopThemes } from "./DesktopThemes";
 import { FONTS_CHANGED, GoogleFonts } from "./GoogleFonts";
 import { Plugins } from "./Plugins";
 import norbannerLogo from "./assets/norbanner-logo.png";
 
 export type Section = "wallpaper" | "style" | "look" | "desktop" | "bar" | "panels" | "sound" | "shortcuts" | "performance" | "plugins" | "general" | "about";
-/** Quick choices for the system's main colour (`theme.sourceColor`). */
-const MAIN_COLOURS = ["#d32f2f", "#f57c00", "#fbc02d", "#388e3c", "#00897b", "#1e88e5", "#5e35b1", "#d81b60"];
 
 const SECTIONS: readonly Section[] = ["wallpaper", "style", "look", "desktop", "bar", "panels", "sound", "shortcuts", "performance", "plugins", "general", "about"];
 
@@ -252,7 +251,7 @@ export function App() {
     let alive = true;
     schemePreview(theme, liveWallpaper).then((p) => { if (alive) setPalette(p); }).catch(() => {});
     return () => { alive = false; };
-  }, [theme?.source, theme?.sourceColor, theme?.mode, theme?.variant, wallpaper, liveWallpaper]);
+  }, [theme?.source, theme?.sourceColor, theme?.customSecondary, theme?.customTertiary, theme?.customSurface, theme?.customText, theme?.mode, theme?.variant, wallpaper, liveWallpaper]);
 
   const checkForUpdate = useCallback(() => {
     setChecking("checking");
@@ -557,26 +556,16 @@ export function App() {
             ]}
             onChange={(source) => change({ theme: { source } })} />
         </Row>
-        <Row label={t.mainColours} hint={t.mainColoursHint} stacked>
-          <div className="colour-choices" role="radiogroup" aria-label={t.mainColours}>
-            {MAIN_COLOURS.map((colour) => {
-              const chosen = config.theme.source === "custom" && config.theme.sourceColor.toLowerCase() === colour;
-              return (
-                <button key={colour} type="button" role="radio" aria-checked={chosen} aria-label={colour}
-                  className="colour-choice" style={{ background: colour, "--c": colour } as CSSProperties}
-                  onClick={() => change({ theme: { source: "custom", sourceColor: colour } })} />
-              );
-            })}
-          </div>
-        </Row>
-        <SubRow open={config.theme.source === "custom"} label={t.customColour}>
-          <ColourInput label={t.customColour} value={config.theme.sourceColor}
-            onChange={(sourceColor) => change({ theme: { sourceColor } })} />
+        <SubRow open={config.theme.source === "custom"} label={t.customColours} hint={t.customColoursHint} stacked>
+          <ColourEditor t={t} theme={config.theme} palette={palette} change={change} />
         </SubRow>
         <Row label={t.resetThemeColour}>
           <button type="button" className="tonal-button"
             onClick={() => void defaultConfig().then((d) => change({
-              theme: { source: d.theme.source, sourceColor: d.theme.sourceColor, variant: d.theme.variant },
+              theme: {
+                source: d.theme.source, sourceColor: d.theme.sourceColor, variant: d.theme.variant,
+                customSecondary: "", customTertiary: "", customSurface: "", customText: "",
+              },
             }))}>{t.resetThemeColour}</button>
         </Row>
         <Row label={t.mode}>

@@ -167,3 +167,11 @@ test("the settings window stays solid with liquid glass on", () => {
   assert.doesNotMatch(app, /data-glass|data-lens|<canvas/);
   assert.doesNotMatch(css, /data-glass|data-lens/);
 });
+
+test("the colour editor turns colours into hue, saturation and brightness and back", async () => {
+  const { hexToHsv, hsvToHex } = await load("ColourEditor.tsx");
+  for (const hex of ["#000000", "#ffffff", "#808080", "#d32f2f", "#00ff88", "#123456", "#ff00ff", "#fbc02d"]) {
+    assert.equal(hsvToHex(hexToHsv(hex)), hex);
+  }
+  assert.equal(hexToHsv("#808080", 210).h, 210, "a grey keeps the hue in use");
+});
