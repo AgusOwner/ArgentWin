@@ -737,40 +737,6 @@ page::before {
 .plugin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .text-button.plain { color: var(--m3-on-surface-variant); }
 
-/* ---- Liquid glass ----------------------------------------------------- */
-/* The window is see-through: Windows' acrylic is the picture behind, and
-   each pane catches the light on its edge as the shell's do. */
-.app[data-glass="liquid"] {
-  --glass: rgba(255, 255, 255, 0.08);
-  --glass-strong: rgba(255, 255, 255, 0.14);
-  --rim: rgba(255, 255, 255, 0.55);
-  --rim-far: rgba(255, 255, 255, 0.22);
-  background:
-    radial-gradient(900px 560px at 88% -12%, color-mix(in srgb, var(--m3-primary) 16%, transparent), transparent 62%),
-    color-mix(in srgb, var(--m3-surface) 26%, transparent);
-}
-.app[data-glass="liquid"][data-scheme="light"] {
-  --glass: rgba(255, 255, 255, 0.34);
-  --glass-strong: rgba(255, 255, 255, 0.52);
-  --rim: rgba(255, 255, 255, 0.95);
-  --rim-far: rgba(255, 255, 255, 0.6);
-  background: color-mix(in srgb, var(--m3-surface) 42%, transparent);
-}
-.app[data-glass="liquid"] :is(.nav, .card, .hero, .swatches, .stepper, .select-control, .theme-card, .wallpaper-pick, .font-preview, .search-box, .search-popover, .quick-action, .tonal-button, .text-input, .plugin, .chip, .segmented) {
-  background: var(--glass);
-  border-color: transparent;
-  box-shadow:
-    inset 1px 1px 1px -0.5px var(--rim), inset -1px -1px 1px -0.5px var(--rim-far),
-    inset 0 0 14px rgba(255, 255, 255, 0.06), 0 14px 34px -22px rgba(0, 0, 0, 0.7);
-}
-.app[data-glass="liquid"] .nav { margin: 10px 0 10px 10px; border-radius: var(--radius-xl); }
-.app[data-glass="liquid"] .search-popover { background: color-mix(in srgb, var(--m3-surface) 62%, transparent); backdrop-filter: blur(26px) saturate(1.5); }
-.app[data-glass="liquid"] :is(.nav-item[aria-current="page"], .tonal-button:hover:not(:disabled), .chip[aria-checked="true"]) {
-  background: color-mix(in srgb, var(--m3-primary) 28%, var(--glass-strong));
-  color: var(--m3-on-surface);
-}
-.app[data-glass="liquid"] .nav-item { padding: 0 10px; gap: 10px; text-align: left; white-space: nowrap; }
-
 /* ---- Shortcuts ------------------------------------------------------- */
 .shortcut { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .shortcut-keys {
@@ -804,18 +770,10 @@ page::before {
   .nav-item { height: 36px; }
   .nav-foot { display: none; }
 }
-/* With the wallpaper to look through, the panes are lenses drawn under the
-   page (lens.ts): their light and edge too. */
-.lens { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; visibility: hidden; }
-.app[data-lens] { position: relative; isolation: isolate; background: none; }
-.app[data-lens] .lens { visibility: visible; }
-.app[data-lens] :is(.nav, .card, .hero, .search-box, .update) { background: none; box-shadow: none; backdrop-filter: none; border-color: transparent; }
-.app[data-lens] .search-box:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--m3-primary) 60%, transparent); }
-
 /* ---- Glow ------------------------------------------------------------- */
 /* Glass panes and controls lit by the accent: the chosen item, the pill of a
    segmented choice, a switch that is on and the slider's thumb glow in it.
-   Liquid glass and the lens keep their own look (their rules weigh more). */
+   The window stays solid with liquid glass on: its words must read well. */
 .app {
   --accent: var(--m3-primary);
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);

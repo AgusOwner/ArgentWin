@@ -599,7 +599,7 @@ fn visible_desktops(apps: &Apps) -> Vec<usize> {
 }
 
 /// Side of one app tile in a workspace.
-fn app_cell(t: &crate::tokens::Tokens) -> f32 {
+pub(super) fn app_cell(t: &crate::tokens::Tokens) -> f32 {
     (t.bar_inner * 0.72).round()
 }
 
