@@ -250,6 +250,7 @@
   "logoCustom": "Your image",
   "logoDefault": "Norbanner's logo",
   "workspacesApps": "Apps per workspace",
+  "workspacesPerMonitor": "Each monitor shows its own apps",
   "wallpaperFromPc": "From my PC",
   "wallpaperFromPcLabel": "Choose a picture, GIF or video from this computer",
   "desktop": "Desktop",

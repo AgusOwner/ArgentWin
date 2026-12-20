@@ -1117,6 +1117,28 @@ const WORDS: &[(&str, [&str; 4])] = &[
         ],
     ),
     (
+        "more_apps",
+        ["More apps", "Más apps", "Plus d’apps", "Mais apps"],
+    ),
+    (
+        "move_to_monitor",
+        [
+            "Move to monitor {}",
+            "Mover al monitor {}",
+            "Déplacer vers l’écran {}",
+            "Mover para o monitor {}",
+        ],
+    ),
+    (
+        "bring_here",
+        [
+            "Bring to this monitor",
+            "Traer a este monitor",
+            "Amener sur cet écran",
+            "Trazer para este monitor",
+        ],
+    ),
+    (
         "folder_empty",
         [
             "Drag apps here from the menu, or right-click an app",
@@ -1960,19 +1982,6 @@ const WORDS: &[(&str, [&str; 4])] = &[
     ("drip_slow", ["Slow", "Lento", "Lent", "Lento"]),
     ("drip_normal", ["Normal", "Normal", "Normal", "Normal"]),
     ("drip_fast", ["Fast", "Rápido", "Rapide", "Rápido"]),
-    (
-        "drip_clean",
-        [
-            "Clean up the drips",
-            "Limpiar el goteo",
-            "Nettoyer les gouttes",
-            "Limpar o gotejamento",
-        ],
-    ),
-    (
-        "drip_clean_short",
-        ["Clean up", "Limpiar", "Nettoyer", "Limpar"],
-    ),
     ("record", ["Record", "Disco", "Disque", "Disco"]),
     ("front", ["Front", "Portada", "Couverture", "Capa"]),
     ("list", ["List", "Lista", "Liste", "Lista"]),
