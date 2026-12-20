@@ -7,6 +7,9 @@ use thiserror::Error;
 use windows::{
     Win32::{
         Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT, WPARAM},
+        Graphics::Gdi::{
+            GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+        },
         Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
         System::{
             Com::{
@@ -23,12 +26,15 @@ use windows::{
             },
             Shell::{SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW},
             WindowsAndMessaging::{
-                ASFW_ANY, AllowSetForegroundWindow, FindWindowW, GWL_EXSTYLE, GetForegroundWindow,
-                GetShellWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic,
-                IsWindow, IsWindowVisible, PostMessageW, SMTO_ABORTIFHUNG, SW_MINIMIZE, SW_RESTORE,
-                SW_SHOWNORMAL, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-                SWP_NOSIZE, SWP_NOZORDER, SendMessageTimeoutW, SetForegroundWindow, SetWindowPos,
-                ShowWindowAsync, SwitchToThisWindow, WM_CLOSE, WM_NULL, WS_EX_TOPMOST,
+                ASFW_ANY, AllowSetForegroundWindow, FindWindowW, GWL_EXSTYLE, GWL_STYLE,
+                GetForegroundWindow, GetShellWindow, GetWindowLongW, GetWindowPlacement,
+                GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+                IsZoomed, PostMessageW, SET_WINDOW_POS_FLAGS, SMTO_ABORTIFHUNG, SW_MAXIMIZE,
+                SW_MINIMIZE, SW_RESTORE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_ASYNCWINDOWPOS,
+                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+                SendMessageTimeoutW, SetForegroundWindow, SetWindowPlacement, SetWindowPos,
+                ShowWindowAsync, SwitchToThisWindow, WINDOWPLACEMENT, WINDOWPLACEMENT_FLAGS,
+                WM_CLOSE, WM_NULL, WPF_RESTORETOMAXIMIZED, WS_EX_TOPMOST, WS_THICKFRAME,
             },
         },
     },
@@ -697,16 +703,197 @@ pub fn minimize(windows: &[isize]) {
     }
 }
 
+/// A monitor's work area.
+fn work_area(monitor: HMONITOR) -> Option<RECT> {
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: Read-only query with a valid output.
+    unsafe { GetMonitorInfoW(monitor, &mut info) }
+        .as_bool()
+        .then_some(info.rcWork)
+}
+
+/// Where a window that was at `rect` in the work area `from` starts in `to`,
+/// now `size` large: the same place in proportion, whole inside if it fits.
+fn placed(rect: RECT, from: RECT, size: (i32, i32), to: RECT) -> (i32, i32) {
+    let axis = |(a, b): (i32, i32), (f0, f1): (i32, i32), length: i32, (t0, t1): (i32, i32)| {
+        // How much of the free room is before it.
+        let free = f64::from((f1 - f0) - (b - a));
+        let share = if free > 0.0 {
+            (f64::from(a - f0) / free).clamp(0.0, 1.0)
+        } else {
+            0.5
+        };
+        t0 + (f64::from((t1 - t0 - length).max(0)) * share).round() as i32
+    };
+    (
+        axis(
+            (rect.left, rect.right),
+            (from.left, from.right),
+            size.0,
+            (to.left, to.right),
+        ),
+        axis(
+            (rect.top, rect.bottom),
+            (from.top, from.bottom),
+            size.1,
+            (to.top, to.bottom),
+        ),
+    )
+}
+
+/// Takes an app's windows to `monitor` (an `HMONITOR`) and brings them
+/// forward. A maximized window is maximized there, and a minimized one comes
+/// back. On a thread of its own: an app that does not answer keeps nobody
+/// waiting.
+pub fn move_to_monitor(windows: &[isize], monitor: isize) {
+    claim_input();
+    let windows = windows.to_vec();
+    let _ = std::thread::Builder::new()
+        .name("move-windows".into())
+        .spawn(move || {
+            for &hwnd in &windows {
+                move_window(HWND(hwnd as *mut _), HMONITOR(monitor as *mut _));
+            }
+            activate(&windows);
+        });
+}
+
+fn move_window(hwnd: HWND, target: HMONITOR) {
+    let Some(to) = work_area(target) else {
+        return;
+    };
+    // SAFETY: Calls on another program's window; they fail without effect if
+    // it is gone, hung or running as administrator.
+    unsafe {
+        if !IsWindow(Some(hwnd)).as_bool() || !answers(hwnd) {
+            return;
+        }
+        let mut placement = WINDOWPLACEMENT {
+            length: size_of::<WINDOWPLACEMENT>() as u32,
+            ..Default::default()
+        };
+        if GetWindowPlacement(hwnd, &mut placement).is_err() {
+            return;
+        }
+        let maximized = IsZoomed(hwnd).as_bool()
+            || (IsIconic(hwnd).as_bool() && placement.flags.contains(WPF_RESTORETOMAXIMIZED));
+        // Neither a maximized nor a minimized window can be moved: first
+        // back to its normal size.
+        if maximized || IsIconic(hwnd).as_bool() {
+            placement.length = size_of::<WINDOWPLACEMENT>() as u32;
+            placement.flags = WINDOWPLACEMENT_FLAGS(0);
+            placement.showCmd = SW_SHOWNOACTIVATE.0 as u32;
+            let _ = SetWindowPlacement(hwnd, &placement);
+        }
+        let from = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut rect = RECT::default();
+        if from != target
+            && let Some(from) = work_area(from)
+            && GetWindowRect(hwnd, &mut rect).is_ok()
+        {
+            let size = |r: RECT| (r.right - r.left, r.bottom - r.top);
+            // By the app's own thread: moved by ours, a window that Windows
+            // stretches for the other scale is left with black strips along
+            // its border.
+            let quiet = SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
+            // Only moved: on a monitor of another scale the app, or Windows
+            // for it, gives it its size there. A size of ours would leave a
+            // black border around a window that cannot be resized.
+            let (x, y) = placed(rect, from, size(rect), to);
+            let _ = SetWindowPos(hwnd, None, x, y, 0, 0, quiet | SWP_NOSIZE);
+            let mut there = rect;
+            if arrives(hwnd, target) && GetWindowRect(hwnd, &mut there).is_ok() {
+                let (w, h) = size(there);
+                let resizable = GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0;
+                let fit = if resizable {
+                    (w.min(to.right - to.left), h.min(to.bottom - to.top))
+                } else {
+                    (w, h)
+                };
+                let keep = if fit == (w, h) {
+                    SWP_NOSIZE
+                } else {
+                    SET_WINDOW_POS_FLAGS(0)
+                };
+                let (x, y) = placed(rect, from, fit, to);
+                let _ = SetWindowPos(hwnd, None, x, y, fit.0, fit.1, quiet | keep);
+            }
+        }
+        if maximized {
+            let _ = ShowWindowAsync(hwnd, SW_MAXIMIZE);
+        }
+    }
+}
+
+/// Waits for a window to get to a monitor, for as long as one takes to answer.
+fn arrives(hwnd: HWND, target: HMONITOR) -> bool {
+    let start = std::time::Instant::now();
+    // SAFETY: Read-only query on a window handle.
+    while unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) } != target {
+        if start.elapsed() > Duration::from_secs(1) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // The move is over, its new size included, once it answers again.
+    answers(hwnd)
+}
+
+/// Whether a window's program handles its messages.
+fn answers(hwnd: HWND) -> bool {
+    // SAFETY: An empty message with a time limit.
+    unsafe {
+        SendMessageTimeoutW(
+            hwnd,
+            WM_NULL,
+            WPARAM(0),
+            LPARAM(0),
+            SMTO_ABORTIFHUNG,
+            1000,
+            None,
+        )
+    }
+    .0 != 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use windows::{
         Win32::UI::WindowsAndMessaging::{
-            CreateWindowExW, DestroyWindow, EnumWindows, HWND_TOP, HWND_TOPMOST, SW_SHOWNOACTIVATE,
-            ShowWindow, WS_EX_TOOLWINDOW, WS_OVERLAPPEDWINDOW,
+            CreateWindowExW, DestroyWindow, EnumWindows, HWND_TOP, HWND_TOPMOST, ShowWindow,
+            WS_EX_TOOLWINDOW, WS_OVERLAPPEDWINDOW,
         },
         core::BOOL,
     };
+
+    #[test]
+    fn a_moved_window_keeps_its_place_and_fits() {
+        let rect = |left, top, right, bottom| RECT {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        let big = rect(0, 0, 1920, 1080);
+        let side = rect(1920, 0, 3286, 768);
+        // Against the far corner it stays there.
+        let at = placed(rect(1120, 480, 1920, 1080), big, (800, 600), side);
+        assert_eq!(at, (2486, 168));
+        // Larger than the other monitor: from its corner.
+        let at = placed(rect(0, 0, 1900, 1000), big, (1900, 1000), side);
+        assert_eq!(at, (1920, 0));
+        // Another size there, as on another scale: the middle stays so.
+        let fine = rect(-3840, 0, 0, 2160);
+        let at = placed(rect(560, 240, 1360, 840), big, (1600, 1200), fine);
+        assert_eq!(at, (-2720, 480));
+        // Partly off the screen: whole on the other.
+        let at = placed(rect(-200, -50, 600, 550), big, (800, 600), side);
+        assert_eq!(at, (1920, 0));
+    }
 
     #[test]
     fn settings_opens_through_its_link() {
