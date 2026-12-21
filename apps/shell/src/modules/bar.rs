@@ -609,11 +609,6 @@ fn visible_desktops(apps: &Apps) -> Vec<usize> {
         .collect()
 }
 
-/// Side of one app tile in a workspace.
-pub(super) fn app_cell(t: &crate::tokens::Tokens) -> f32 {
-    (t.bar_inner * 0.72).round()
-}
-
 fn apps_shown(ui: &Ui, apps: &Apps, index: usize, fit: Fit) -> usize {
     if !ui.config.bar.workspaces.show_windows {
         return 0;
@@ -636,7 +631,7 @@ fn apps_hidden(ui: &Ui, apps: &Apps, fit: Fit) -> Vec<(usize, DesktopApp)> {
 
 fn item_height(ui: &Ui, apps: &Apps, index: usize, fit: Fit) -> f32 {
     let shown = apps_shown(ui, apps, index, fit) as f32;
-    (shown * (app_cell(ui.t) + 2.0) - 2.0).max(0.0)
+    (shown * (ui.t.bar_tile + 2.0) - 2.0).max(0.0)
 }
 
 fn workspaces_height(ui: &Ui, apps: &Apps, fit: Fit) -> f32 {
@@ -664,7 +659,7 @@ fn workspaces_height(ui: &Ui, apps: &Apps, fit: Fit) -> f32 {
 /// hidden apps take along the bar.
 fn folders_length(ui: &Ui, more: bool) -> f32 {
     let n = ui.config.bar.folders.len() + 1 + usize::from(more);
-    n as f32 * (app_cell(ui.t) + 2.0) - 2.0
+    n as f32 * (ui.t.bar_tile + 2.0) - 2.0
 }
 
 /// Space between two workspaces' apps, with a divider in it.
@@ -692,7 +687,7 @@ fn workspaces(
     }
     let current = ui.state.desktops.current;
     let front = ui.state.active.as_ref().map(|w| w.hwnd);
-    let side = app_cell(&t);
+    let side = t.bar_tile;
     let (cx, cy) = rect.center();
     let start = along.span(rect).0;
 

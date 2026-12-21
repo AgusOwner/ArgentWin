@@ -54,6 +54,10 @@ pub struct Tokens {
     pub full: f32,
     // Components.
     pub bar_inner: f32,
+    /// Side of an app's tile in the bar.
+    pub bar_tile: f32,
+    /// Side of an app's tile in a folder's bubble.
+    pub folder_tile: f32,
     pub dash_date_width: f32,
     pub dash_media_width: f32,
     pub dash_cover: f32,
@@ -95,6 +99,8 @@ impl Tokens {
     pub fn with_density(config: &Config, d: f32) -> Self {
         let a = &config.appearance;
         let font = a.font.size.scale * 4.0 / 3.0 * d;
+        // 20 to 100: from 20 to 52 pixels, 32 in the middle.
+        let bar_tile = 12.0 + config.bar.icon_step() as f32 * 0.4;
         Self {
             rounding: Steps::scaled(a.rounding.scale * d),
             spacing: Steps::scaled(a.spacing.scale * d),
@@ -112,7 +118,10 @@ impl Tokens {
                 large: 24.0 * font,
             },
             full: 10_000.0,
-            bar_inner: 44.0 * d,
+            // Never narrower: the clock needs it.
+            bar_inner: (bar_tile + 12.0).max(44.0) * d,
+            bar_tile: (bar_tile * d).round(),
+            folder_tile: (66.0 * d).round(),
             dash_date_width: 110.0 * d,
             dash_media_width: 200.0 * d,
             dash_cover: 150.0 * d,
@@ -126,6 +135,23 @@ impl Tokens {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bar_widens_for_large_icons_only() {
+        let sizes = |step| {
+            let mut config = Config::default();
+            config.bar.icon_size = "custom".into();
+            config.bar.custom_icon_size = step;
+            let t = Tokens::new(&config);
+            (t.bar_tile, t.bar_inner)
+        };
+        assert_eq!(sizes(20), (20.0, 44.0));
+        assert_eq!(sizes(50), (32.0, 44.0));
+        assert_eq!(sizes(100), (52.0, 64.0));
+        // As it has always been unless changed.
+        let t = Tokens::new(&Config::default());
+        assert_eq!((t.bar_tile, t.bar_inner), (32.0, 44.0));
+    }
 
     #[test]
     fn high_dpi_screens_grow_only_part_of_the_way() {

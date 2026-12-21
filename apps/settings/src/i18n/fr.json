@@ -67,6 +67,8 @@
   "side": "Côté",
   "barCentered": "Centrée",
   "barCenteredHint": "Regroupe les éléments de la barre au milieu sur un îlot de verre doux, comme un dock.",
+  "barIconSize": "Taille des icônes de la barre",
+  "barIconSizeHint": "La taille des applis dans la barre. La taille personnalisée va de 20 à 100.",
   "barEntries": "Éléments",
   "entryNames": {
     "logo": "Logo (ouvre le lanceur)",

@@ -17,6 +17,8 @@ export const HOVER_EFFECTS = ["lift", "glow", "tile", "none"] as const;
 export type HoverEffect = typeof HOVER_EFFECTS[number];
 export const DESKTOP_ICON_SIZES = ["small", "medium", "large", "custom"] as const;
 export type DesktopIconSize = typeof DESKTOP_ICON_SIZES[number];
+/** The bar's named icon sizes on its 20-100 scale. */
+export const BAR_ICON_STEPS = { small: 35, medium: 50, large: 75 } as const;
 /** A widget on the desktop, as `shell.json` keeps it. */
 export interface DeskWidget {
   kind: string; style: string; color: string; background: string; screen: number;
@@ -74,6 +76,10 @@ export interface Config {
     side: "left" | "right" | "top" | "bottom";
     /** Items gathered in the middle on a glass island. */
     centered?: boolean;
+    /** Size of its app icons. */
+    iconSize?: DesktopIconSize;
+    /** 20-100, used when `iconSize` is `custom`; 50 is medium. */
+    customIconSize?: number;
     persistent: boolean;
     /** Image file for the logo; empty uses Norbanner's. */
     logo: string;

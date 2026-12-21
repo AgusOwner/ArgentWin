@@ -67,6 +67,8 @@
   "side": "Lado",
   "barCentered": "Centrada",
   "barCenteredHint": "Reúne los elementos de la barra en el centro sobre una isla de cristal suave, como un dock.",
+  "barIconSize": "Tamaño de los iconos de la barra",
+  "barIconSizeHint": "Lo grandes que se ven las apps de la barra. El personalizado va de 20 a 100.",
   "barEntries": "Elementos",
   "entryNames": {
     "logo": "Logo (abre el lanzador)",

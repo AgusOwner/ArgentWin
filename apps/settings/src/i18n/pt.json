@@ -67,6 +67,8 @@
   "side": "Lado",
   "barCentered": "Centralizada",
   "barCenteredHint": "Reúne os itens da barra no centro sobre uma ilha de vidro suave, como um dock.",
+  "barIconSize": "Tamanho dos ícones da barra",
+  "barIconSizeHint": "O tamanho dos apps na barra. O personalizado vai de 20 a 100.",
   "barEntries": "Itens",
   "entryNames": {
     "logo": "Logo (abre o lançador)",
