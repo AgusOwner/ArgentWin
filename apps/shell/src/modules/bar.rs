@@ -166,8 +166,19 @@ impl Fit {
 }
 
 /// The two accent colours every gradient runs between.
+/// The bar's two accents, for its gradients: the main colour and the
+/// tertiary, each as it is whenever it stands out on the bar. A tertiary that
+/// does not (a dark grey on a black bar) gives way to a lighter main colour,
+/// so a gradient never fades into the bar.
 fn accents(ui: &Ui) -> (Color, Color) {
-    (ui.pal.primary, ui.pal.tertiary)
+    let ground = ui.pal.surface;
+    let a = ui.pal.primary.legible_large_on(ground);
+    let b = if ui.pal.tertiary.stands_out_on(ground) {
+        ui.pal.tertiary
+    } else {
+        a.towards_ink_of(ground, 0.4)
+    };
+    (a, b)
 }
 
 /// The bar's long axis: vertical on the left and right edges, horizontal on
@@ -599,7 +610,7 @@ fn visible_desktops(apps: &Apps) -> Vec<usize> {
 }
 
 /// Side of one app tile in a workspace.
-fn app_cell(t: &crate::tokens::Tokens) -> f32 {
+pub(super) fn app_cell(t: &crate::tokens::Tokens) -> f32 {
     (t.bar_inner * 0.72).round()
 }
 
@@ -1040,8 +1051,9 @@ const DESKTOP_LABEL: &str = "Norbanner";
 fn active_window(ui: &mut Ui, rect: Rect, along: Along) {
     let active = ui.state.active.clone();
     let t = *ui.t;
-    let (a, b) = accents(ui);
-    // Just the app's name, reading along the bar in the accent gradient.
+    // Just the app's name, reading along the bar in the main colour: plain,
+    // so every letter reads (a gradient faded its end into the bar).
+    let (a, _) = accents(ui);
     let label = active_label(ui);
     let style = TextStyle::new(t.font.normal).weight(600.0);
     let (text_w, _) = ui.p.measure(&label, style);
@@ -1064,7 +1076,7 @@ fn active_window(ui: &mut Ui, rect: Rect, along: Along) {
             let cy = rect.center().1;
             let text_rect = Rect::new(cx - shown / 2.0, cy - line / 2.0, shown, line);
             ui.p.rotated(90.0, cx, cy, |p| {
-                p.text_gradient(&label, text_rect, style, a, b);
+                p.text(&label, text_rect, style, a);
             });
         }
         Along::Horizontal => {
@@ -1077,7 +1089,7 @@ fn active_window(ui: &mut Ui, rect: Rect, along: Along) {
             }
             let cx = rect.center().0;
             let text_rect = Rect::new(cx - shown / 2.0, cy - line / 2.0, shown, line);
-            ui.p.text_gradient(&label, text_rect, style, a, b);
+            ui.p.text(&label, text_rect, style, a);
         }
     }
 }
@@ -1117,10 +1129,17 @@ fn clock_height(ui: &Ui, fit: Fit) -> f32 {
     h
 }
 
+/// The weight of the bar clock's digits, hours and minutes alike.
+const CLOCK_WEIGHT: f32 = 650.0;
+
 fn clock(ui: &mut Ui, rect: Rect, fit: Fit, along: Along) {
     let t = *ui.t;
     let pal = *ui.pal;
-    let (a, b) = accents(ui);
+    // Two plain colours that both read on the bar: the hours in the main
+    // colour, the minutes in the text's. A gradient between two accents
+    // faded the hours into the bar when one of them was dark.
+    let (hour_colour, _) = accents(ui);
+    let minute_colour = pal.on_surface;
     let c = ui.config.bar.clock.clone();
     let clock = ui.state.clock;
     ui.button(
@@ -1157,7 +1176,12 @@ fn clock(ui: &mut Ui, rect: Rect, fit: Fit, along: Along) {
         let short: String = day.chars().take(3).collect();
         let style = TextStyle::new(t.font.small * 0.85).weight(700.0).center();
         let (tw, _) = ui.p.measure(&short, style);
-        ui.p.text(&short, segment(&mut pos, fit_len(tw, h)), style, b);
+        ui.p.text(
+            &short,
+            segment(&mut pos, fit_len(tw, h)),
+            style,
+            hour_colour,
+        );
     }
     if c.show_date {
         let h = t.font.normal * 1.4;
@@ -1171,36 +1195,42 @@ fn clock(ui: &mut Ui, rect: Rect, fit: Fit, along: Along) {
             pal.on_surface_variant,
         );
     }
-    // Big gradient hours over light minutes, with two dots between.
+    // Hours and minutes in one weight, each in its own colour, with two
+    // dots between: a heavy hour beside a thin minute looked like two clocks.
     let line = digit_line(&t);
     let twelve = ui.config.services.use_twelve_hour_clock;
     let size = t.font.large * 1.0;
     let hours = clock.hour_text(twelve);
-    let style = TextStyle::new(size).weight(800.0).center();
+    let style = TextStyle::new(size).weight(CLOCK_WEIGHT).center();
     let (tw, _) = ui.p.measure(&hours, style);
-    ui.p.text_gradient(&hours, segment(&mut pos, fit_len(tw, line)), style, a, b);
+    ui.p.text(
+        &hours,
+        segment(&mut pos, fit_len(tw, line)),
+        style,
+        hour_colour,
+    );
     let dots = segment(&mut pos, t.spacing.extra_small);
     let (cx, cy) = rect.center();
     match along {
         Along::Vertical => {
             let dot_y = dots.y + dots.h / 2.0;
-            ui.p.circle(cx - 4.0, dot_y, 1.8, a);
-            ui.p.circle(cx + 4.0, dot_y, 1.8, b);
+            ui.p.circle(cx - 4.0, dot_y, 1.8, hour_colour);
+            ui.p.circle(cx + 4.0, dot_y, 1.8, minute_colour);
         }
         Along::Horizontal => {
             let dot_x = dots.x + dots.w / 2.0;
-            ui.p.circle(dot_x, cy - 4.0, 1.8, a);
-            ui.p.circle(dot_x, cy + 4.0, 1.8, b);
+            ui.p.circle(dot_x, cy - 4.0, 1.8, hour_colour);
+            ui.p.circle(dot_x, cy + 4.0, 1.8, minute_colour);
         }
     }
     let minutes = format!("{:02}", clock.minute);
-    let style = TextStyle::new(size).weight(300.0).center();
+    let style = TextStyle::new(size).weight(CLOCK_WEIGHT).center();
     let (tw, _) = ui.p.measure(&minutes, style);
     ui.p.text(
         &minutes,
         segment(&mut pos, fit_len(tw, line)),
         style,
-        pal.on_surface,
+        minute_colour,
     );
     if c.show_seconds {
         let seconds = format!("{:02}", clock.second);

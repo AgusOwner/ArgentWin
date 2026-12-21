@@ -373,6 +373,10 @@ pub struct Placements {
     pub dashboard_open: Rect,
     pub osd_open: Rect,
     pub mixer_open: Rect,
+    /// The same for the lyrics island, and for the second bar (the apps that
+    /// do not fit) while it is the one to open.
+    pub lyrics_open: Rect,
+    pub strip_open: Option<Rect>,
     pub bar_width: f32,
     pub border: f32,
     pub size: (f32, f32),
@@ -391,6 +395,26 @@ impl Screen {
             norbanner_config::Side::Top => y < depth,
             norbanner_config::Side::Bottom => y > h - depth,
         }
+    }
+
+    /// Whether the second bar, fully out, would be over `other`.
+    pub fn strip_over(&self, other: Rect) -> bool {
+        let gap = self.scene.smoothing;
+        self.placements
+            .strip_open
+            .is_some_and(|strip| strip.intersects(other.inset(-gap)))
+    }
+
+    /// Whether a panel that is out leaves no place for the second bar.
+    pub fn strip_blocked(&self) -> bool {
+        let p = &self.placements;
+        [
+            (&self.dashboard, p.dashboard_open),
+            (&self.osd, p.osd_open),
+            (&self.mixer, p.mixer_open),
+        ]
+        .iter()
+        .any(|(drawer, at)| drawer.wanted && self.strip_over(*at))
     }
 
     /// Where something let go at a logical point lands: a folder when over
@@ -590,6 +614,27 @@ impl Screen {
             self.hidden = false;
         }
         self.dirty = true;
+    }
+
+    /// Whether a panel is open. The lyrics and the update's bubble do not
+    /// count: they may stay for hours.
+    pub fn panel_wanted(&self) -> bool {
+        [
+            &self.dashboard,
+            &self.launcher,
+            &self.session,
+            &self.osd,
+            &self.mixer,
+            &self.tray,
+            &self.wifi,
+            &self.bluetooth,
+            &self.battery,
+            &self.keyboard,
+            &self.windows,
+            &self.folder,
+        ]
+        .iter()
+        .any(|drawer| drawer.wanted)
     }
 
     pub fn animating(&self, now: Instant) -> bool {
@@ -843,6 +888,61 @@ impl Screen {
             radius,
             k,
         );
+        // At the bar's far end, clear of the frame's corner.
+        let update_place = {
+            let (uw, uh) = update::size(ctx);
+            let along = match bar_edge {
+                Edge::Left | Edge::Right => inner.bottom() - radius - uh / 2.0,
+                Edge::Top | Edge::Bottom => inner.right() - radius - uw / 2.0,
+            };
+            let progress = self.update.progress(now);
+            place(inner, bar_edge, along, uw, uh, progress, radius, k)
+        };
+        // An app folder's gallery, or the second bar.
+        let (folder_place, strip_open) = {
+            let open = self.bar_state.folder_open;
+            let anchor = open
+                .and_then(|k| self.bar_state.folder_tiles.iter().find(|(_, n)| *n == k))
+                .map_or(center_along, |(r, _)| along_of(*r));
+            let progress = self.folder.progress(now);
+            if open == Some(bar::MORE) {
+                let upright = matches!(bar_edge, Edge::Left | Edge::Right);
+                // Along all of the bar, clear of the frame's corners and of
+                // the update's bubble, which may stay out for days.
+                let span = |r: Rect| {
+                    if upright {
+                        (r.y, r.bottom())
+                    } else {
+                        (r.x, r.right())
+                    }
+                };
+                let (start, mut end) = span(inner.inset(radius));
+                let taken = update_place.blob.map(|_| span(update_place.content));
+                if let Some((from, _)) = taken {
+                    end = end.min(from - k);
+                }
+                let apps = self.bar_state.hidden.len();
+                let room = (end - start).max(0.0);
+                let (fw, fh) = crate::modules::folder::strip_size(ctx, apps, room, upright);
+                let (size, thick) = if upright { (fh, fw) } else { (fw, fh) };
+                // From its button on; back only as far as it has to.
+                let from = anchor - thick / 2.0;
+                let along = from.min(end - size).max(start) + size / 2.0;
+                let at = |progress| {
+                    let radius = radius.min(thick / 2.0);
+                    place(inner, bar_edge, along, fw, fh, progress, radius, k)
+                };
+                (at(progress), Some(at(1.0).content))
+            } else {
+                let apps = open
+                    .and_then(|k| config.bar.folders.get(k))
+                    .map_or(0, |f| f.apps.len());
+                let (fw, fh) = crate::modules::folder::size(ctx, apps);
+                let along = anchor - ctx.t.bar_inner * 0.4 + across(fh, fw) / 2.0;
+                let out = place(inner, bar_edge, along, fw, fh, progress, radius, k);
+                (out, None)
+            }
+        };
         self.placements = Placements {
             dashboard: {
                 let edge = Edge::from(config.dashboard.side);
@@ -985,24 +1085,7 @@ impl Screen {
                     inner,
                 )
             },
-            update: {
-                let (uw, uh) = update::size(ctx);
-                // At the bar's far end, clear of the frame's corner.
-                let along = match bar_edge {
-                    Edge::Left | Edge::Right => inner.bottom() - radius - uh / 2.0,
-                    Edge::Top | Edge::Bottom => inner.right() - radius - uw / 2.0,
-                };
-                place(
-                    inner,
-                    bar_edge,
-                    along,
-                    uw,
-                    uh,
-                    self.update.progress(now),
-                    radius,
-                    k,
-                )
-            },
+            update: update_place,
             lyrics: place(
                 inner,
                 Edge::Top,
@@ -1044,43 +1127,7 @@ impl Screen {
                     k,
                 )
             },
-            folder: {
-                let open = self.bar_state.folder_open;
-                let anchor = open.and_then(|k| {
-                    self.bar_state
-                        .folder_tiles
-                        .iter()
-                        .find(|(_, n)| *n == k)
-                        .map(|(r, _)| *r)
-                });
-                let apps = match open {
-                    Some(bar::MORE) => self.bar_state.hidden.len(),
-                    _ => open
-                        .and_then(|k| config.bar.folders.get(k))
-                        .map_or(0, |f| f.apps.len()),
-                };
-                let (fw, fh) = crate::modules::folder::size(ctx, apps);
-                let along = match bar_edge {
-                    Edge::Left | Edge::Right => {
-                        anchor.map_or(center_along, |r| r.center().1) - ctx.t.bar_inner * 0.4
-                            + fh / 2.0
-                    }
-                    Edge::Top | Edge::Bottom => {
-                        anchor.map_or(center_along, |r| r.center().0) - ctx.t.bar_inner * 0.4
-                            + fw / 2.0
-                    }
-                };
-                place(
-                    inner,
-                    bar_edge,
-                    along,
-                    fw,
-                    fh,
-                    self.folder.progress(now),
-                    radius,
-                    k,
-                )
-            },
+            folder: folder_place,
             osd: osd_place,
             mixer: mixer_place,
             dashboard_open: match Edge::from(config.dashboard.side) {
@@ -1105,6 +1152,11 @@ impl Screen {
                 mw,
                 mh,
             ),
+            lyrics_open: {
+                let lw = yw.min(inner.w * 0.6);
+                Rect::new(center_x - lw / 2.0, inner.y, lw, yh)
+            },
+            strip_open,
             bar_width: bar_w,
             border,
             size: (w, h),
@@ -1405,7 +1457,12 @@ impl Screen {
             });
             drawer(&mut ui, &placements.folder, |ui, r| {
                 if bar_state.folder_open == Some(bar::MORE) {
-                    crate::modules::folder::draw_more(ui, r, &bar_state.hidden);
+                    crate::modules::folder::draw_more(
+                        ui,
+                        r,
+                        &bar_state.hidden,
+                        matches!(config.bar.side, Side::Left | Side::Right),
+                    );
                 } else {
                     crate::modules::folder::draw(ui, r, open_folder.as_ref());
                 }

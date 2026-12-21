@@ -34,6 +34,15 @@ impl Rect {
         x >= self.x && x < self.right() && y >= self.y && y < self.bottom()
     }
 
+    /// Whether the two share some area: touching edges do not count.
+    #[must_use]
+    pub fn intersects(&self, other: Self) -> bool {
+        self.x < other.right()
+            && other.x < self.right()
+            && self.y < other.bottom()
+            && other.y < self.bottom()
+    }
+
     #[must_use]
     pub fn inset(&self, by: f32) -> Self {
         Self::new(
