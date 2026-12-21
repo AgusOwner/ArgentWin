@@ -638,15 +638,23 @@ pub(crate) fn get_with_timeout(
     path: &str,
     timeout_ms: i32,
 ) -> Result<Option<Vec<u8>>, ()> {
-    match request(host, path, timeout_ms) {
+    match request(host, path, timeout_ms, MAX_BYTES) {
         Some((200, body)) => Ok(Some(body)),
         Some(_) => Ok(None),
         None => Err(()),
     }
 }
 
+/// A larger download, of up to `most` bytes.
+pub(crate) fn get_large(host: &str, path: &str, most: usize) -> Option<Vec<u8>> {
+    match request(host, path, 10_000, most) {
+        Some((200, body)) => Some(body),
+        _ => None,
+    }
+}
+
 /// The status and, for a 200, the body; `None` on a transport failure.
-fn request(host: &str, path: &str, timeout_ms: i32) -> Option<(u32, Vec<u8>)> {
+fn request(host: &str, path: &str, timeout_ms: i32, most: usize) -> Option<(u32, Vec<u8>)> {
     // SAFETY: Plain WinHTTP calls on handles owned by this function; each
     // buffer outlives the call that fills it.
     unsafe {
@@ -707,7 +715,7 @@ fn request(host: &str, path: &str, timeout_ms: i32) -> Option<(u32, Vec<u8>)> {
                 break;
             }
             let start = body.len();
-            if start + available as usize > MAX_BYTES {
+            if start + available as usize > most {
                 return None;
             }
             body.resize(start + available as usize, 0);

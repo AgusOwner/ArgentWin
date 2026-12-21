@@ -23,6 +23,7 @@ mod app;
 mod backdrop;
 mod bluetooth;
 mod desktop;
+mod draft;
 mod dragdrop;
 mod events;
 mod exclusive;

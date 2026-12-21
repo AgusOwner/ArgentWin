@@ -1101,12 +1101,13 @@ const WORDS: &[(&str, [&str; 4])] = &[
     (
         "shelf_empty",
         [
-            "Drop files here to keep them at hand, then drag them anywhere",
-            "Suelta archivos aquí para tenerlos a mano y arrástralos a donde quieras",
-            "Déposez des fichiers ici pour les garder, puis glissez-les où vous voulez",
-            "Solte arquivos aqui para tê-los à mão e arraste-os para onde quiser",
+            "Drop files, pictures or text here, or click to paste what you copied",
+            "Suelta archivos, imágenes o texto, o haz clic para pegar lo copiado",
+            "Déposez fichiers, images ou texte, ou cliquez pour coller",
+            "Solte arquivos, imagens ou texto, ou clique para colar",
         ],
     ),
+    ("shelf_picture", ["Image", "Imagen", "Image", "Imagem"]),
     (
         "shelf_drop",
         [

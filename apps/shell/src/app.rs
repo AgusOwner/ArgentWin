@@ -224,6 +224,8 @@ enum Work {
     Claude(norbanner_shell::claude_usage::Usage),
     /// A picture of a file on the dashboard's shelf.
     ShelfThumb(PathBuf, Option<IconImage>),
+    /// A picture for the shelf was fetched from its link.
+    ShelfKept(Vec<PathBuf>),
     /// A wallpaper's picture for the launcher's gallery.
     WallThumb(PathBuf, Option<IconImage>),
     /// A wallpaper was set (or not).
@@ -2929,6 +2931,40 @@ impl App {
         self.mark_all_dirty();
     }
 
+    /// Puts what was dropped or pasted on the shelf; a picture that is only
+    /// a link is fetched first, on a worker.
+    fn keep_on_shelf(&mut self, taken: crate::draft::Taken) {
+        let crate::draft::Taken { files, picture } = taken;
+        if let Some(link) = picture {
+            let tx = self.work_tx.clone();
+            let control = self.control.0 as isize;
+            let _ = thread::Builder::new()
+                .name("shelf-picture".into())
+                .spawn(move || {
+                    let kept = match crate::draft::fetch(&link) {
+                        Some(path) => {
+                            // Made for the shelf, and not needed now.
+                            for file in files {
+                                let _ = std::fs::remove_file(file);
+                            }
+                            vec![path]
+                        }
+                        None => files,
+                    };
+                    let _ = tx.send(Work::ShelfKept(kept));
+                    wake(control);
+                });
+            return;
+        }
+        if files.is_empty() {
+            return;
+        }
+        self.state.shelf.add(files);
+        self.state.shelf.save();
+        self.request_shelf_thumbs();
+        self.mark_all_dirty();
+    }
+
     /// Reads the shelf's pictures that are not there yet, on a worker.
     fn request_shelf_thumbs(&mut self) {
         let shelf = &self.state.shelf;
@@ -4600,6 +4636,7 @@ impl App {
                 self.state.shelf.save();
                 self.mark_all_dirty();
             }
+            Action::ShelfPaste => self.keep_on_shelf(crate::draft::take_clipboard()),
             Action::ShelfClear => {
                 self.state.shelf.clear();
                 self.state.shelf.save();
@@ -5614,22 +5651,15 @@ impl App {
                 };
                 // An app in the launcher may be dragged onto the bar.
                 screen.launch_drag = match hit.as_ref().map(|h| &h.kind) {
-                    Some(HitKind::Click(Action::LauncherRun(index))) => self
-                        .launcher
-                        .items
-                        .get(*index)
-                        .and_then(|item| match &item.kind {
-                            crate::modules::launcher::Kind::App(id) => Some(id.clone()),
-                            _ => None,
-                        })
-                        .map(|app_id| crate::screen::LaunchDrag {
-                            app_id,
-                            from: (lx, ly),
-                            at: (lx, ly),
-                            moving: false,
-                        }),
+                    Some(HitKind::Click(action)) => self.launcher.app_of(action),
                     _ => None,
-                };
+                }
+                .map(|app_id| crate::screen::LaunchDrag {
+                    app_id,
+                    from: (lx, ly),
+                    at: (lx, ly),
+                    moving: false,
+                });
                 match hit.map(|h| (h.rect, h.kind)) {
                     Some((_, HitKind::Click(action))) => screen.pressed = Some(action),
                     Some((rect, HitKind::VSlider(slider))) => {
@@ -5827,11 +5857,8 @@ impl App {
                 self.state.shelf.receiving = over;
                 self.mark_all_dirty();
             }
-            Event::FilesDropped(paths) => {
-                self.state.shelf.add(paths);
-                self.state.shelf.save();
-                self.request_shelf_thumbs();
-                self.mark_all_dirty();
+            Event::FilesDropped(taken) => {
+                self.keep_on_shelf(taken);
             }
             Event::PointerMoved => {
                 POINTER_PENDING.store(false, Ordering::Release);
@@ -6403,6 +6430,10 @@ impl App {
                     }
                 }
                 Work::DeskItems(items, layout) => self.desk_items_arrived(items, &layout),
+                Work::ShelfKept(files) => self.keep_on_shelf(crate::draft::Taken {
+                    files,
+                    picture: None,
+                }),
                 Work::ShelfThumb(path, image) => {
                     if let Some(image) = image
                         && self.state.shelf.items.contains(&path)
