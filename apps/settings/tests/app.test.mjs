@@ -161,14 +161,17 @@ test("an animated wallpaper leaves no picture marked in the gallery", async () =
   assert.doesNotMatch(html, /aria-pressed="true"/);
 });
 
-test("the glass lines the wallpaper up with the window's place on the screen", async () => {
-  const { coverage, channels } = await load("lens.ts");
-  // Same shape as the screen: the window's corner falls where it is.
-  const [sx, sy, x, y] = coverage(480, 270, 1920, 1080, 3840, 2160);
-  assert.deepEqual([x, y].map((v) => v.toFixed(3)), ["0.250", "0.250"]);
-  assert.ok(Math.abs(sx * 1920 - 1) < 1e-9 && Math.abs(sy * 1080 - 1) < 1e-9);
-  // A taller picture is cropped above and below, never at the sides.
-  const [tx, ty, left, top] = coverage(0, 0, 1920, 1080, 1000, 1000);
-  assert.ok(Math.abs(left) < 1e-9 && top > 0.2 && Math.abs(tx - ty) < 1e-9);
-  assert.deepEqual(channels("#ff0080"), [1, 0, 128 / 255]);
+test("the settings window stays solid with liquid glass on", () => {
+  const app = readFileSync(path.join(source, "App.tsx"), "utf8");
+  const css = readFileSync(path.join(source, "styles.css"), "utf8");
+  assert.doesNotMatch(app, /data-glass|data-lens|<canvas/);
+  assert.doesNotMatch(css, /data-glass|data-lens/);
+});
+
+test("the colour editor turns colours into hue, saturation and brightness and back", async () => {
+  const { hexToHsv, hsvToHex } = await load("ColourEditor.tsx");
+  for (const hex of ["#000000", "#ffffff", "#808080", "#d32f2f", "#00ff88", "#123456", "#ff00ff", "#fbc02d"]) {
+    assert.equal(hsvToHex(hexToHsv(hex)), hex);
+  }
+  assert.equal(hexToHsv("#808080", 210).h, 210, "a grey keeps the hue in use");
 });
