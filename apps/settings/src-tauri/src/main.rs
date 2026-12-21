@@ -23,7 +23,7 @@ use std::{
 use norbanner_config::Config;
 use norbanner_shell::{autostart, launcher, shell_link};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindowBuilder, WindowEvent, window::Color};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// The shell is installed next to this app.
@@ -627,11 +627,52 @@ fn show_window(app: &AppHandle) {
     let Some(config) = app.config().app.windows.first() else {
         return;
     };
-    if let Err(error) =
-        WebviewWindowBuilder::from_config(app, config).and_then(|window| window.build())
+    // Until the page is there, no flash of the other theme's colour.
+    let mode = get_config().unwrap_or_default().theme.mode;
+    let light = match mode {
+        norbanner_config::Mode::Light => true,
+        norbanner_config::Mode::Dark => false,
+        norbanner_config::Mode::System => norbanner_shell::system::uses_light_theme(),
+    };
+    let blank = if light {
+        Color(250, 248, 255, 255)
+    } else {
+        Color(18, 19, 24, 255)
+    };
+    if let Err(error) = WebviewWindowBuilder::from_config(app, config)
+        .and_then(|window| window.background_color(blank).build())
     {
         eprintln!("norbanner-settings: {error}");
     }
+}
+
+/// While the window is not the one in use, WebView2 gives back the memory it
+/// keeps to be quicker. The page goes on as it was.
+fn spare_memory(window: &tauri::Window, used: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        ICoreWebView2_19,
+    };
+    use windows::core::Interface;
+    let Some(window) = window.app_handle().get_webview_window(window.label()) else {
+        return;
+    };
+    let _ = window.with_webview(move |webview| {
+        let level = if used {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+        } else {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+        };
+        // SAFETY: Plain calls on the window's own webview, on its thread. An
+        // older WebView2 does not have the interface, and stays as it is.
+        unsafe {
+            if let Ok(core) = webview.controller().CoreWebView2()
+                && let Ok(core) = core.cast::<ICoreWebView2_19>()
+            {
+                let _ = core.SetMemoryUsageTargetLevel(level);
+            }
+        }
+    });
 }
 
 fn main() {
@@ -667,6 +708,11 @@ fn main() {
                 show_window(app.handle());
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::Focused(used) = event {
+                spare_memory(window, *used);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_config,
