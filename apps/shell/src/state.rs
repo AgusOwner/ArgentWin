@@ -501,6 +501,7 @@ impl Icons {
         let spawned = thread::Builder::new().name("icons".into()).spawn(move || {
             // SAFETY: Initializes COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+            crate::pace::in_background();
             let cache = norbanner_shell::icon_cache::IconCache::new(cache_dir);
             while let Ok(id) = worker_rx.recv() {
                 let icon = cache.get(&id, 64).ok().map(|mut visual| {

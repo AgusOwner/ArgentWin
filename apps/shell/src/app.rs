@@ -72,6 +72,7 @@ use crate::{
     bluetooth, events,
     events::Event,
     hotkeys::{self, Hooks},
+    live_wallpaper::Live,
     media::{self, Control},
     modules::{Edge, bar, launcher::LauncherState, session::SessionState},
     render::{Gpu, paint},
@@ -125,6 +126,9 @@ const TIMER_WAVE: usize = 7;
 pub(crate) const TIMER_DESK_ANIM: usize = 8;
 /// How long nothing must have been open before memory is given back.
 const REST_AFTER: Duration = Duration::from_secs(12);
+/// How often it is given back anyway while nothing is open: songs, notices
+/// and menus take some too.
+const REST_EVERY: Duration = Duration::from_secs(5 * 60);
 /// A look at the pointer, a moment after a burst of mouse movement.
 const TIMER_POINTER: usize = 10;
 const TIMER_LOGO: usize = 11;
@@ -1272,7 +1276,7 @@ pub struct App {
     /// its menu; a new folder otherwise.
     renaming_folder: Option<usize>,
     /// The animated wallpaper playing behind the desktop, if any.
-    live: Option<crate::live_wallpaper::Live>,
+    live: Option<Live>,
     /// The launcher commands with a shortcut (id, keys), in the order they
     /// were registered, and the shortcuts Windows refused.
     shortcuts: Vec<(String, String)>,
@@ -1571,6 +1575,7 @@ impl App {
                     let _ = tx.send(Work::Avatar(avatar));
                 }
                 notify();
+                crate::pace::in_background();
                 let apps = norbanner_shell::apps::list();
                 // The bar's own pins once it has them, else the taskbar's.
                 let pins = match &own_pins {
@@ -1818,11 +1823,31 @@ impl App {
             SchemeSource::Custom => norbanner_config::parse_hex(&self.config.theme.source_color),
         }
         .unwrap_or(norbanner_theme::DEFAULT_SOURCE);
-        self.theme = Theme::from_source(source, dark, variant);
-        self.theme_other = Theme::from_source(source, !dark, variant);
+        let picked = &self.config.theme;
+        let custom = if picked.source == SchemeSource::Custom {
+            norbanner_theme::Custom {
+                primary: norbanner_config::parse_hex(&picked.source_color),
+                secondary: norbanner_config::parse_hex(&picked.custom_secondary),
+                tertiary: norbanner_config::parse_hex(&picked.custom_tertiary),
+                surface: norbanner_config::parse_hex(&picked.custom_surface),
+                text: norbanner_config::parse_hex(&picked.custom_text),
+            }
+        } else {
+            norbanner_theme::Custom::default()
+        };
+        // The opposite theme is for what needs the other contrast: it takes
+        // the accents, not the background and its text.
+        let accents = norbanner_theme::Custom {
+            surface: None,
+            text: None,
+            ..custom
+        };
+        self.theme = Theme::from_source(source, dark, variant).customized(&custom);
+        self.theme_other =
+            Theme::from_source(source, !self.theme.dark, variant).customized(&accents);
         if self.config.theme.liquid_glass {
-            self.theme.palette = self.theme.palette.liquid(dark);
-            self.theme_other.palette = self.theme_other.palette.liquid(!dark);
+            self.theme = self.theme.liquid(&custom);
+            self.theme_other = self.theme_other.liquid(&accents);
         }
         // The glass bends the sharp wallpaper, which is otherwise loaded
         // only for Norbanner's own desktop.
@@ -2520,6 +2545,7 @@ impl App {
         let _ = thread::Builder::new().name("apps".into()).spawn(move || {
             // SAFETY: COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+            crate::pace::in_background();
             let apps = norbanner_shell::apps::list();
             let pins = match &own_pins {
                 Some(ids) => norbanner_shell::pins::configured(ids),
@@ -5161,8 +5187,12 @@ impl App {
                     let scale = self.config.appearance.anim();
                     let screen = &mut self.screens[i];
                     screen.bar_state.folder_open = Some(k);
-                    screen.folder.set(true, scale, Instant::now());
                     screen.dirty = true;
+                    // Opened below, unless another panel is in its place.
+                    if k != bar::MORE {
+                        screen.folder.set(true, scale, Instant::now());
+                    }
+                    self.hover(Instant::now());
                 }
             }
             Action::CreateFolder(name) => {
@@ -6381,7 +6411,7 @@ impl App {
                         self.drop_old_wallpaper();
                     }
                     self.state.wallpaper = Some((next, Arc::new(image)));
-                    self.rest_at = Some(now + REST_AFTER);
+                    self.rest_soon();
                     // The animated one it replaces can go now.
                     self.wall_reading = None;
                     self.sync_live();
@@ -6396,7 +6426,7 @@ impl App {
                         self.forget_subject();
                         self.state.subject = Some((number, image.map(Arc::new)));
                         // Looking for it took a lot of memory.
-                        self.rest_at = Some(now + REST_AFTER);
+                        self.rest_soon();
                         self.mark_desks_dirty();
                     }
                 }
@@ -6705,21 +6735,27 @@ impl App {
         }
     }
 
+    /// Something large is gone: its memory goes back after the usual wait.
+    fn rest_soon(&mut self) {
+        self.rest_at = Some(Instant::now() + REST_AFTER);
+    }
+
     /// A while after the last panel closed, the memory they took goes back
     /// to Windows: the pictures Direct2D and the graphics driver keep in
     /// case they are drawn again, and the holes in the heap.
     fn rest(&mut self) {
         let now = Instant::now();
         let open = self.state.overlay.is_some()
-            || self.screens.iter().any(|s| {
-                s.launcher.wanted || s.dashboard.wanted || s.session.wanted || s.animating(now)
-            });
+            || self
+                .screens
+                .iter()
+                .any(|s| s.panel_wanted() || s.animating(now));
         if open {
-            self.rest_at = Some(now + REST_AFTER);
+            self.rest_soon();
         } else if self.rest_at.is_some_and(|at| now >= at) {
-            self.rest_at = None;
+            self.rest_at = Some(now + REST_EVERY);
             // A video needs what it has.
-            if self.live.is_none() {
+            if self.live.as_ref().is_none_or(Live::idle) {
                 self.gpu.rest();
             }
             norbanner_shell::power::release_heap();
@@ -6975,7 +7011,15 @@ impl App {
                 // Not over an open launcher: the two would collide. Only the
                 // top edge knows whether another monitor shares it.
                 let shared = matches!(edge, Edge::Top) && screen.top_shared;
-                let reachable = (screen.dashboard.wanted || !shared) && !screen.launcher.wanted;
+                // Nor over the second bar, or its button.
+                let strip = screen.folder.wanted && screen.strip_over(open)
+                    || pointer.is_some_and(|(x, y)| {
+                        let mut tiles = screen.bar_state.folder_tiles.iter();
+                        tiles.any(|(r, k)| *k == bar::MORE && r.contains(x, y))
+                    });
+                let reachable = (screen.dashboard.wanted || !shared)
+                    && !screen.launcher.wanted
+                    && (screen.dashboard.wanted || !strip);
                 // The strip hugs the drawer's own edge of the hole, so it
                 // stays outside the bar when they share a side.
                 let inside = reachable
@@ -7254,18 +7298,37 @@ impl App {
                 // The last hidden app closed, or there is room again.
                 let gone = screen.bar_state.folder_open == Some(crate::modules::bar::MORE)
                     && screen.bar_state.hidden.is_empty();
+                // The second bar may stand a little off its button: what is
+                // between them is part of it.
+                let mut reach = p.folder.content;
+                if let (Some(_), Some(r)) = (p.strip_open, anchor) {
+                    if matches!(bar_edge, Edge::Left | Edge::Right) {
+                        let end = reach.bottom().max(r.bottom());
+                        reach.y = reach.y.min(r.y);
+                        reach.h = end - reach.y;
+                    } else {
+                        let end = reach.right().max(r.right());
+                        reach.x = reach.x.min(r.x);
+                        reach.w = end - reach.x;
+                    }
+                }
                 let over_bubble = !gone
                     && screen.folder.wanted
                     && free_for(BarSpot::Folder)
-                    && bubble_reached(pointer, p.folder.content, anchor, bar_edge);
+                    && bubble_reached(pointer, reach, anchor, bar_edge);
                 if let Some((_, k)) = tile
                     && screen.bar_state.folder_open != Some(k)
                 {
                     screen.bar_state.folder_open = Some(k);
                     screen.dirty = true;
                 }
-                let want =
-                    (tile.is_some() || over_bubble) && !panel_open && !screen.launcher.wanted;
+                // The second bar gives way to any panel it would be over.
+                let blocked =
+                    screen.bar_state.folder_open == Some(bar::MORE) && screen.strip_blocked();
+                let want = (tile.is_some() || over_bubble)
+                    && !panel_open
+                    && !screen.launcher.wanted
+                    && !blocked;
                 if want != screen.folder.wanted {
                     screen.folder.set(want, scale, now);
                     screen.dirty = true;
@@ -7384,7 +7447,13 @@ impl App {
             .as_ref()
             .is_some_and(|view| crate::modules::lyrics::moving(view, anim_scale, now));
         for screen in &mut self.screens {
-            let want = lyrics_on && on_desktop && !screen.dashboard.wanted && !screen.is_fullscreen;
+            // The second bar goes before the lyrics where both would be.
+            let strip = screen.folder.wanted && screen.strip_over(screen.placements.lyrics_open);
+            let want = lyrics_on
+                && on_desktop
+                && !screen.dashboard.wanted
+                && !screen.is_fullscreen
+                && !strip;
             if want != screen.lyrics.wanted {
                 screen.lyrics.set(want, anim_scale, now);
                 screen.dirty = true;
@@ -7400,6 +7469,10 @@ impl App {
         let mut lost = false;
         for screen in &mut self.screens {
             let moving = screen.animating(now);
+            // Noted here too: a bubble may come and go within a second.
+            if moving {
+                self.rest_at = Some(now + REST_AFTER);
+            }
             if !(screen.dirty || screen.tick || moving) {
                 continue;
             }
