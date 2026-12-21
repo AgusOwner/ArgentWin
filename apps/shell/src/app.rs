@@ -126,6 +126,8 @@ const TIMER_WAVE: usize = 7;
 pub(crate) const TIMER_DESK_ANIM: usize = 8;
 /// How long nothing must have been open before memory is given back.
 const REST_AFTER: Duration = Duration::from_secs(12);
+/// At rest with more RAM than this, what is not in use goes too.
+const REST_RAM: usize = 64 * 1024 * 1024;
 /// How often it is given back anyway while nothing is open: songs, notices
 /// and menus take some too.
 const REST_EVERY: Duration = Duration::from_secs(5 * 60);
@@ -6712,10 +6714,14 @@ impl App {
         } else if self.rest_at.is_some_and(|at| now >= at) {
             self.rest_at = Some(now + REST_EVERY);
             // A video needs what it has.
-            if self.live.as_ref().is_none_or(Live::idle) {
+            let still = self.live.as_ref().is_none_or(Live::idle);
+            if still {
                 self.gpu.rest();
             }
             norbanner_shell::power::release_heap();
+            if still {
+                norbanner_shell::power::trim_memory_over(REST_RAM);
+            }
         }
     }
 

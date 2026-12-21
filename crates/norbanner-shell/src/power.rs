@@ -14,7 +14,7 @@ use std::{
     sync::atomic::{AtomicU8, Ordering},
 };
 use windows::Win32::System::{
-    ProcessStatus::EmptyWorkingSet,
+    ProcessStatus::{EmptyWorkingSet, K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS},
     SystemServices::GUID_POWER_SAVING_STATUS,
     Threading::{
         GetCurrentProcess, GetCurrentThread, IDLE_PRIORITY_CLASS, MEMORY_PRIORITY_INFORMATION,
@@ -132,6 +132,28 @@ pub fn trim_memory() {
     // SAFETY: Trims this process's own working set.
     unsafe {
         let _ = EmptyWorkingSet(GetCurrentProcess());
+    }
+}
+
+/// The RAM this process takes now, what it shares with others included.
+fn memory_in_use() -> usize {
+    let mut memory = PROCESS_MEMORY_COUNTERS::default();
+    let size = size_of_val(&memory) as u32;
+    // SAFETY: The structure outlives the call and its size is given.
+    let known = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &raw mut memory, size) };
+    if known.as_bool() {
+        memory.WorkingSetSize
+    } else {
+        0
+    }
+}
+
+/// Trims this process if it takes more than `bytes` of RAM. What it goes on
+/// using comes back as it is touched, in a few milliseconds; the rest, which
+/// may be most of it, stays free for other programs.
+pub fn trim_memory_over(bytes: usize) {
+    if memory_in_use() > bytes {
+        trim_memory();
     }
 }
 
@@ -316,6 +338,19 @@ impl Drop for SaverWatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ram_that_is_not_used_goes_back() {
+        const MB: usize = 1024 * 1024;
+        let filled = std::hint::black_box(vec![1_u8; 128 * MB]);
+        let before = memory_in_use();
+        assert!(before > 128 * MB);
+        trim_memory_over(usize::MAX);
+        assert!(memory_in_use() > 100 * MB, "under the limit it stays");
+        trim_memory_over(64 * MB);
+        assert!(memory_in_use() + 64 * MB < before);
+        assert_eq!(filled[77 * MB], 1);
+    }
 
     #[test]
     #[ignore = "Hidden test-owned window; synthetic notifications do not change Windows power settings"]
