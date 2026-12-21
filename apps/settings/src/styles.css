@@ -508,8 +508,7 @@ page::before {
   border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 35%, transparent);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.select-wrap, .select-control { max-width: 100%; }.colour-input { display: inline-flex; align-items: center; gap: 10px; font-family: "Cascadia Code", monospace; }
-.colour-input input { width: 40px; height: 40px; border: 0; padding: 0; border-radius: 12px; background: none; cursor: pointer; }
+.select-wrap, .select-control { max-width: 100%; }
 
 /* ---- Buttons --------------------------------------------------------- */
 .tonal-button {
@@ -739,40 +738,6 @@ page::before {
 .plugin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .text-button.plain { color: var(--m3-on-surface-variant); }
 
-/* ---- Liquid glass ----------------------------------------------------- */
-/* The window is see-through: Windows' acrylic is the picture behind, and
-   each pane catches the light on its edge as the shell's do. */
-.app[data-glass="liquid"] {
-  --glass: rgba(255, 255, 255, 0.08);
-  --glass-strong: rgba(255, 255, 255, 0.14);
-  --rim: rgba(255, 255, 255, 0.55);
-  --rim-far: rgba(255, 255, 255, 0.22);
-  background:
-    radial-gradient(900px 560px at 88% -12%, color-mix(in srgb, var(--m3-primary) 16%, transparent), transparent 62%),
-    color-mix(in srgb, var(--m3-surface) 26%, transparent);
-}
-.app[data-glass="liquid"][data-scheme="light"] {
-  --glass: rgba(255, 255, 255, 0.34);
-  --glass-strong: rgba(255, 255, 255, 0.52);
-  --rim: rgba(255, 255, 255, 0.95);
-  --rim-far: rgba(255, 255, 255, 0.6);
-  background: color-mix(in srgb, var(--m3-surface) 42%, transparent);
-}
-.app[data-glass="liquid"] :is(.nav, .card, .hero, .swatches, .stepper, .select-control, .theme-card, .wallpaper-pick, .font-preview, .search-box, .search-popover, .quick-action, .tonal-button, .text-input, .plugin, .chip, .segmented) {
-  background: var(--glass);
-  border-color: transparent;
-  box-shadow:
-    inset 1px 1px 1px -0.5px var(--rim), inset -1px -1px 1px -0.5px var(--rim-far),
-    inset 0 0 14px rgba(255, 255, 255, 0.06), 0 14px 34px -22px rgba(0, 0, 0, 0.7);
-}
-.app[data-glass="liquid"] .nav { margin: 10px 0 10px 10px; border-radius: var(--radius-xl); }
-.app[data-glass="liquid"] .search-popover { background: color-mix(in srgb, var(--m3-surface) 62%, transparent); backdrop-filter: blur(26px) saturate(1.5); }
-.app[data-glass="liquid"] :is(.nav-item[aria-current="page"], .tonal-button:hover:not(:disabled), .chip[aria-checked="true"]) {
-  background: color-mix(in srgb, var(--m3-primary) 28%, var(--glass-strong));
-  color: var(--m3-on-surface);
-}
-.app[data-glass="liquid"] .nav-item { padding: 0 10px; gap: 10px; text-align: left; white-space: nowrap; }
-
 /* ---- Shortcuts ------------------------------------------------------- */
 .shortcut { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .shortcut-keys {
@@ -806,18 +771,10 @@ page::before {
   .nav-item { height: 36px; }
   .nav-foot { display: none; }
 }
-/* With the wallpaper to look through, the panes are lenses drawn under the
-   page (lens.ts): their light and edge too. */
-.lens { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; visibility: hidden; }
-.app[data-lens] { position: relative; isolation: isolate; background: none; }
-.app[data-lens] .lens { visibility: visible; }
-.app[data-lens] :is(.nav, .card, .hero, .search-box, .update) { background: none; box-shadow: none; backdrop-filter: none; border-color: transparent; }
-.app[data-lens] .search-box:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--m3-primary) 60%, transparent); }
-
 /* ---- Glow ------------------------------------------------------------- */
 /* Glass panes and controls lit by the accent: the chosen item, the pill of a
    segmented choice, a switch that is on and the slider's thumb glow in it.
-   Liquid glass and the lens keep their own look (their rules weigh more). */
+   The window stays solid with liquid glass on: its words must read well. */
 .app {
   --accent: var(--m3-primary);
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
@@ -954,3 +911,32 @@ page::before {
 .visual-choice input:checked + .visual-choice-body { box-shadow: 0 0 22px -8px var(--accent-glow), inset 0 1px 0 var(--pane-light); }
 .wallpaper-choice[aria-pressed="true"] .wallpaper-image, .wallpaper-choice[aria-checked="true"] .wallpaper-image { box-shadow: 0 0 18px -4px var(--accent-glow); }
 .theme-card.mine { box-shadow: 0 0 18px -8px var(--accent-glow); }
+
+/* ---- Colour editor --------------------------------------------------- */
+.colour-editor { display: flex; flex-direction: column; gap: 14px; width: 100%; padding: 4px 4px 8px 0; }
+.colour-slots { display: flex; flex-wrap: wrap; gap: 8px; }
+.colour-slot { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 8px; }
+.colour-slot i { width: 20px; height: 20px; border-radius: 50%; background: var(--c); border: 1px solid rgba(255, 255, 255, 0.55); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.colour-slot[data-auto="true"] i { border-style: dashed; }
+.colour-shade {
+  position: relative; height: 150px; border-radius: 14px; cursor: crosshair; touch-action: none;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(var(--hue) 100% 50%);
+  border: 1px solid var(--pane-edge); direction: ltr;
+}
+.colour-shade:focus-visible { outline: 2px solid var(--m3-on-surface); outline-offset: 3px; }
+.colour-shade-dot {
+  position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+  background: var(--c); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); pointer-events: none;
+}
+.colour-hue {
+  appearance: none; width: 100%; height: 14px; margin: 0; border-radius: 999px; cursor: pointer; direction: ltr;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.colour-hue::-webkit-slider-thumb {
+  appearance: none; width: 22px; height: 22px; border-radius: 50%;
+  background: hsl(var(--hue) 100% 50%); border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.colour-hue:focus-visible { outline: 2px solid var(--m3-on-surface); outline-offset: 5px; }
+.colour-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.colour-foot .text-input { width: 110px; font-family: "Cascadia Code", monospace; direction: ltr; }
+.colour-foot .text-input[aria-invalid="true"] { border-color: var(--m3-error); }

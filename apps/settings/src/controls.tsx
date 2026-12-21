@@ -263,19 +263,3 @@ export function ListEditor({ items, names, upLabel, downLabel, reorder = true, o
     </ol>
   );
 }
-
-interface ColourInputProps {
-  value: string;
-  label: string;
-  onChange: (value: string) => void;
-}
-
-export function ColourInput({ value, label, onChange }: ColourInputProps) {
-  return (
-    <label className="colour-input">
-      <input type="color" aria-label={label} value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#9ccbfb"}
-        onChange={(event) => onChange(event.target.value)} />
-      <span>{value}</span>
-    </label>
-  );
-}

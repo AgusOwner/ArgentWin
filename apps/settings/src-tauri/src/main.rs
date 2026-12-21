@@ -121,7 +121,20 @@ async fn scheme_preview(
             .into_iter()
             .find(|v| v.id() == theme.variant)
             .unwrap_or_default();
-        let p = norbanner_theme::Theme::from_source(source, dark, variant).palette;
+        let custom = if theme.source == SchemeSource::Custom {
+            norbanner_theme::Custom {
+                primary: norbanner_config::parse_hex(&theme.source_color),
+                secondary: norbanner_config::parse_hex(&theme.custom_secondary),
+                tertiary: norbanner_config::parse_hex(&theme.custom_tertiary),
+                surface: norbanner_config::parse_hex(&theme.custom_surface),
+                text: norbanner_config::parse_hex(&theme.custom_text),
+            }
+        } else {
+            norbanner_theme::Custom::default()
+        };
+        let p = norbanner_theme::Theme::from_source(source, dark, variant)
+            .customized(&custom)
+            .palette;
         let roles = [
             ("source", norbanner_theme::Color::from_u32(source)),
             ("primary", p.primary),
@@ -306,29 +319,6 @@ async fn wallpaper_preview() -> Option<String> {
     .await
     .ok()
     .flatten()
-}
-
-/// The wallpaper behind the window, for its glass: width and height (four
-/// bytes each), then its pixels. Empty when it is not a picture that stays
-/// still, which would not match what is on the screen.
-#[tauri::command]
-async fn wallpaper_picture(window: tauri::WebviewWindow) -> tauri::ipc::Response {
-    let picture = window.hwnd().ok().map(|hwnd| hwnd.0 as isize);
-    let bytes = tauri::async_runtime::spawn_blocking(move || {
-        if norbanner_shell::wallpaper::engine_showing().is_some() {
-            return None;
-        }
-        let image = norbanner_shell::imagery::wallpaper_behind(picture?, 1600)?;
-        let mut bytes = Vec::with_capacity(image.bgra.len() + 8);
-        bytes.extend(image.width.to_le_bytes());
-        bytes.extend(image.height.to_le_bytes());
-        for [b, g, r, _] in image.bgra.as_chunks::<4>().0 {
-            bytes.extend([*r, *g, *b, 255]);
-        }
-        Some(bytes)
-    })
-    .await;
-    tauri::ipc::Response::new(bytes.ok().flatten().unwrap_or_default())
 }
 
 /// Asks for an image with Windows' own open dialog; the chosen file's path,
@@ -701,7 +691,6 @@ fn main() {
             edit_desktop,
             claude_status_command,
             wallpaper_preview,
-            wallpaper_picture,
             pick_logo,
             pick_wallpaper,
             pick_animation,

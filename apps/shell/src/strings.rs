@@ -1117,10 +1117,6 @@ const WORDS: &[(&str, [&str; 4])] = &[
         ],
     ),
     (
-        "more_apps",
-        ["More apps", "Más apps", "Plus d’apps", "Mais apps"],
-    ),
-    (
         "move_to_monitor",
         [
             "Move to monitor {}",
