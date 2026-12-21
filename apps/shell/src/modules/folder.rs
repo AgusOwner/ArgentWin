@@ -4,7 +4,6 @@
 
 use norbanner_core::geom::Rect;
 
-use super::bar::app_cell;
 use crate::{
     actions::Action,
     icons,
@@ -29,15 +28,11 @@ fn columns(apps: usize) -> usize {
 
 /// An app's place in the grid: its tile and the name under it.
 fn cell(ctx: &Ctx) -> (f32, f32) {
-    let tile = tile_side(ctx);
+    let tile = ctx.t.folder_tile;
     (
         (tile * 1.65).round(),
         (tile + label_height(ctx) + ctx.t.spacing.small).round(),
     )
-}
-
-fn tile_side(ctx: &Ctx) -> f32 {
-    (ctx.t.bar_inner * 1.5).round()
 }
 
 fn label_height(ctx: &Ctx) -> f32 {
@@ -103,7 +98,7 @@ pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&norbanner_config::BarFolder
     let ctx = ui.ctx();
     let header_h = header_height(&ctx);
     let (cw, ch) = cell(&ctx);
-    let side = tile_side(&ctx);
+    let side = ctx.t.folder_tile;
     let label_h = label_height(&ctx);
     let radius = side * 0.28;
     let area = rect.inset(t.padding.medium);
@@ -176,7 +171,7 @@ pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&norbanner_config::BarFolder
 /// fit in `room`. `upright`: the bar is on the left or the right.
 pub fn strip_size(ctx: &Ctx, apps: usize, room: f32, upright: bool) -> (f32, f32) {
     let pad = ctx.t.padding.small * 2.0;
-    let (side, gap) = (app_cell(ctx.t), ctx.t.spacing.extra_small);
+    let (side, gap) = (ctx.t.bar_tile, ctx.t.spacing.extra_small);
     let apps = apps.max(1) as f32;
     let line = apps * (side + gap) - gap;
     let fit = ((room - pad) / line).clamp(0.1, 1.0);
