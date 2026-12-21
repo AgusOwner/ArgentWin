@@ -2246,7 +2246,7 @@ dependencies = [
 
 [[package]]
 name = "norbanner"
-version = "0.2.14"
+version = "0.2.19"
 dependencies = [
  "anyhow",
  "norbanner-config",
@@ -2264,7 +2264,7 @@ dependencies = [
 
 [[package]]
 name = "norbanner-config"
-version = "0.2.14"
+version = "0.2.19"
 dependencies = [
  "serde",
  "serde_json",
@@ -2273,11 +2273,11 @@ dependencies = [
 
 [[package]]
 name = "norbanner-core"
-version = "0.2.14"
+version = "0.2.19"
 
 [[package]]
 name = "norbanner-settings"
-version = "0.2.14"
+version = "0.2.19"
 dependencies = [
  "base64 0.23.1",
  "norbanner-config",
@@ -2290,12 +2290,13 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "webview2-com",
  "windows",
 ]
 
 [[package]]
 name = "norbanner-shell"
-version = "0.2.14"
+version = "0.2.19"
 dependencies = [
  "serde",
  "serde_json",
@@ -2307,8 +2308,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "norbanner-splash"
+version = "0.2.19"
+dependencies = [
+ "windows",
+]
+
+[[package]]
 name = "norbanner-theme"
-version = "0.2.14"
+version = "0.2.19"
 dependencies = [
  "material-colors",
  "serde",

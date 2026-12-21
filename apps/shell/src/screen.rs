@@ -15,10 +15,10 @@ use norbanner_core::{
     geom::Rect,
     sdf::{Blob, Scene},
 };
-use norbanner_theme::Palette;
+use norbanner_theme::{Color, Palette};
 use windows::{
     Win32::{
-        Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{COLORREF, HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Gdi::HMONITOR,
         System::LibraryLoader::GetModuleHandleW,
         UI::{
@@ -30,7 +30,7 @@ use windows::{
                 CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow,
                 GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, LoadCursorW,
                 MA_NOACTIVATE, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
-                SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+                SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPos, ShowWindow,
                 WA_INACTIVE, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDOWN,
                 WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
                 WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
@@ -65,6 +65,18 @@ use crate::{
 pub(crate) const CLASS: windows::core::PCWSTR = w!("NorbannerShellSurface");
 /// Not in `WindowsAndMessaging` (it lives with the common controls).
 const WM_MOUSELEAVE: u32 = 0x02A3;
+
+/// Tells Windows that a window covering its whole monitor is not a
+/// full-screen app. Otherwise it reports one (SHQueryUserNotificationState)
+/// for as long as the shell runs, and wallpaper programs such as Wallpaper
+/// Engine pause themselves for that. Set it before the window is shown.
+fn not_a_full_screen_app(hwnd: HWND) {
+    // SAFETY: Sets a property on our own window; Windows drops it with the
+    // window.
+    if let Err(e) = unsafe { SetPropW(hwnd, w!("NonRudeHWND"), Some(HANDLE(1 as _))) } {
+        eprintln!("norbanner: the shell may count as a full-screen app: {e}");
+    }
+}
 
 fn lo(lparam: LPARAM) -> i32 {
     i32::from((lparam.0 & 0xffff) as u16 as i16)
@@ -435,15 +447,7 @@ impl Screen {
     }
 
     pub fn new(gpu: &Gpu, monitor: isize, rect: RECT, scale: f32) -> Result<Self> {
-        // One pixel short on the right edge of the primary monitor only
-        // (the one at the virtual screen's origin). A window covering it
-        // exactly makes Windows report a full-screen app
-        // (SHQueryUserNotificationState), and wallpaper programs such as
-        // Wallpaper Engine pause themselves for that; measured, only the
-        // primary monitor decides it. `rect` itself stays the monitor's for
-        // everything that maps coordinates or reserves space.
-        let primary = rect.left == 0 && rect.top == 0;
-        let width = rect.right - rect.left - i32::from(primary);
+        let width = rect.right - rect.left;
         let height = rect.bottom - rect.top;
         // SAFETY: Creates a top-level popup of our registered class; the
         // handle is destroyed in Drop.
@@ -471,6 +475,7 @@ impl Screen {
             // Layered (needed for click-through) at full opacity: what
             // shows is the composition swap chain's own alpha.
             SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA)?;
+            not_a_full_screen_app(hwnd);
             hwnd
         };
         let surface = gpu.surface(hwnd, width as u32, height as u32)?;
@@ -724,7 +729,7 @@ impl Screen {
         let (w, h) = self.logical_size();
         let fs = self.fullscreen.value(now).clamp(0.0, 1.0);
         let border = config.border.thickness * (1.0 - fs);
-        let full_bar = bar::width(t.bar_inner, config.border.thickness, t.padding.small);
+        let full_bar = bar::width_for(config, self.scale);
         let bar_target = if config.bar.persistent || self.bar_hovered {
             full_bar
         } else {
@@ -1255,18 +1260,7 @@ impl Screen {
             look.wallpaper =
                 gpu.wallpaper_picture(&state.wallpaper, self.surface.width, self.surface.height);
         }
-        let layer = if glass.is_some() {
-            palette.surface_container_high
-        } else if state.backdrop.is_some() {
-            // Cards over the glass let it through.
-            palette.surface_container_highest.fade(0.45)
-        } else if transparency.enabled {
-            palette
-                .surface_container
-                .fade(transparency.layers.max(surface_alpha * 0.6))
-        } else {
-            palette.surface_container
-        };
+        let layer = card_layer(config, palette, state.backdrop.is_some(), glass.is_some());
         let s = self.scale;
         let physical = Scene {
             screen: self.scene.screen.scale(s),
@@ -1342,6 +1336,7 @@ impl Screen {
         // The area inside the frame, in logical pixels.
         let scene_inner = self.scene.inner;
         let dash_tokens = Tokens::for_dashboard(config, self.scale);
+        let bar_tokens = Tokens::for_bar(config, self.scale);
         let pointer = self.pointer;
         let pressed = self.pressed.is_some() || self.drag.is_some();
         let mut hits = Vec::new();
@@ -1384,9 +1379,9 @@ impl Screen {
             };
             if placements.bar_width > config.border.thickness + 1.0 {
                 let full = bar::width(
-                    tokens.bar_inner,
+                    bar_tokens.bar_inner,
                     config.border.thickness,
-                    tokens.padding.small,
+                    bar_tokens.padding.small,
                 );
                 let reveal = ((placements.bar_width - config.border.thickness)
                     / (full - config.border.thickness).max(1.0))
@@ -1400,7 +1395,19 @@ impl Screen {
                 };
                 let before = ui.p.opacity;
                 ui.p.opacity = before * reveal;
-                bar::draw(&mut ui, full_rect, bar_state, monitor);
+                let mut bar_ui = Ui {
+                    p: &mut *ui.p,
+                    pal: ui.pal,
+                    t: &bar_tokens,
+                    config: ui.config,
+                    state: ui.state,
+                    hits: &mut *ui.hits,
+                    pointer: ui.pointer,
+                    pressed: ui.pressed,
+                    now: ui.now,
+                    layer: ui.layer,
+                };
+                bar::draw(&mut bar_ui, full_rect, bar_state, monitor);
                 ui.p.opacity = before;
                 ui.p.unclip();
             }
@@ -1703,6 +1710,27 @@ fn is_dark(palette: &Palette) -> bool {
     0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b < 0.5
 }
 
+/// The colour of the cards inside drawers: opaque under liquid glass, faded
+/// by the card opacity setting while transparency is on, and a little
+/// see-through over the blurred wallpaper otherwise.
+fn card_layer(config: &Config, palette: &Palette, backdrop: bool, glass: bool) -> Color {
+    let transparency = &config.appearance.transparency;
+    if glass {
+        palette.surface_container_high
+    } else if transparency.enabled {
+        let card = if backdrop {
+            palette.surface_container_highest
+        } else {
+            palette.surface_container
+        };
+        card.fade(transparency.layers)
+    } else if backdrop {
+        palette.surface_container_highest.fade(0.45)
+    } else {
+        palette.surface_container
+    }
+}
+
 /// Keeps a side bubble of height `h` centred at `along` inside the frame
 /// vertically; near the top or bottom it goes all the way, to melt into that
 /// edge.
@@ -1790,6 +1818,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_shell_window_is_not_a_full_screen_app() -> Result<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{GetPropW, WINDOW_EX_STYLE};
+        // SAFETY: A window of our own, never shown and destroyed here.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("Static"),
+                w!("NorbannerTest"),
+                WS_POPUP,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                None,
+                None,
+            )?;
+            not_a_full_screen_app(hwnd);
+            assert!(!GetPropW(hwnd, w!("NonRudeHWND")).0.is_null());
+            DestroyWindow(hwnd)?;
+        }
+        Ok(())
+    }
+
+    #[test]
     fn a_bubble_hugs_the_edges_of_its_axis() {
         // In the middle it stays; near an end it melts into the edge.
         assert_eq!(hug_range(0.0, 100.0, 50.0, 20.0, 10.0), 50.0);
@@ -1797,5 +1851,42 @@ mod tests {
         assert_eq!(hug_range(0.0, 100.0, 98.0, 20.0, 10.0), 90.0);
         // A bubble bigger than the axis is centred.
         assert_eq!(hug_range(0.0, 100.0, 50.0, 200.0, 10.0), 50.0);
+    }
+
+    #[test]
+    fn the_card_opacity_setting_reaches_the_cards_with_or_without_a_wallpaper() {
+        let palette = Palette {
+            surface_container: Color::rgba(0.1, 0.1, 0.1, 1.0),
+            surface_container_high: Color::rgba(0.2, 0.2, 0.2, 1.0),
+            surface_container_highest: Color::rgba(0.3, 0.3, 0.3, 1.0),
+            ..Palette::default()
+        };
+        let mut config = Config::default();
+        assert_eq!(
+            card_layer(&config, &palette, false, false),
+            palette.surface_container
+        );
+        assert_eq!(
+            card_layer(&config, &palette, true, false),
+            palette.surface_container_highest.fade(0.45)
+        );
+        config.appearance.transparency.enabled = true;
+        config.appearance.transparency.layers = 0.1;
+        assert_eq!(
+            card_layer(&config, &palette, false, false),
+            palette.surface_container.fade(0.1)
+        );
+        assert_eq!(
+            card_layer(&config, &palette, true, false),
+            palette.surface_container_highest.fade(0.1)
+        );
+        assert_eq!(
+            card_layer(&config, &palette, true, true),
+            palette.surface_container_high
+        );
+        assert_eq!(
+            card_layer(&config, &palette, false, true),
+            palette.surface_container_high
+        );
     }
 }

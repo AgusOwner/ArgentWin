@@ -2,7 +2,8 @@
 //! taken off, and can be dragged from it to a folder or another app. It
 //! keeps where the files are, not copies: the originals never move. Only a
 //! file dragged out of a temporary folder (an attachment, a zip) is copied,
-//! as its original is about to go.
+//! as its original is about to go, and what is no file at all (a browser's
+//! picture, a piece of text) becomes one (see `crate::draft`).
 
 use std::{
     collections::HashMap,
@@ -124,6 +125,20 @@ pub fn settle(path: PathBuf) -> PathBuf {
     } else {
         path
     }
+}
+
+/// Writes something that is not a file yet into the shelf's folder; the copy
+/// goes when it is taken off. `foreign`: another program made it, so Windows
+/// is told it may come from the internet.
+pub fn keep(name: &str, bytes: &[u8], foreign: bool) -> Option<PathBuf> {
+    let folder = Shelf::folder();
+    fs::create_dir_all(&folder).ok()?;
+    let target = free_name(&folder, Path::new(&crate::draft::safe_name(name)));
+    fs::write(&target, bytes).ok()?;
+    if foreign {
+        crate::draft::mark_from_internet(&target);
+    }
+    Some(target)
 }
 
 /// `name` in `folder`, numbered when taken.

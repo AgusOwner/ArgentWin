@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   checkUpdate, claudeStatusCommand, defaultConfig, forgetWallpaperPreview, getAutostart, installUpdate, loadConfig, loadWallpaperPreview, listFonts, logoPreview, merge,
   editDesktop, openReleaseNotes, openRepository, pickLogo, saveConfig, schemePreview, setAutostart,
-  DESKTOP_ICON_SIZES, HOVER_EFFECTS, LYRICS_ANIMATIONS, VARIANTS, type Config, type DesktopIconSize, type HoverEffect, type LyricsAnimation, type Palette, type Patch, type UpdateInfo,
+  BAR_ICON_STEPS, DESKTOP_ICON_SIZES, HOVER_EFFECTS, LYRICS_ANIMATIONS, VARIANTS, type Config, type DesktopIconSize, type HoverEffect, type LyricsAnimation, type Palette, type Patch, type UpdateInfo,
 } from "./config";
 import { Card, ListEditor, Row, Segmented, Select, Slider, Stepper, SubRow, Toggle, VisualChoices } from "./controls";
 import { LANGUAGE_OPTIONS, resolveLanguage, textsFor, type Texts } from "./i18n";
@@ -392,7 +392,9 @@ export function App() {
     { section: "style", label: t.resetThemeColour, target: "theme-colour", keywords: "reset colour color restablecer tema" },
     { section: "bar", label: t.barPersistent, hint: t.barPersistentHint, target: "bar-position", keywords: "bar persistent siempre visible" },
     { section: "bar", label: t.barSide, target: "bar-position", keywords: "bar side position izquierda derecha arriba abajo" },
+    { section: "bar", label: t.barSize, target: "bar-position", keywords: "bar size tamano barra" },
     { section: "bar", label: t.barCentered, target: "bar-position", keywords: "bar centered centrada" },
+    { section: "bar", label: t.barIconSize, hint: t.barIconSizeHint, target: "bar-position", keywords: "bar icon size tamaño iconos barra pequeño mediano grande small large" },
     { section: "bar", label: t.barLogo, target: "bar-logo", keywords: "logo icon imagen" },
     { section: "bar", label: t.barEntries, target: "bar-elements", keywords: "bar items elementos iconos" },
     { section: "bar", label: t.workspaces, target: "bar-workspaces", keywords: "workspaces escritorios spaces" },
@@ -816,10 +818,34 @@ export function App() {
             ]}
             onChange={(side) => change({ bar: { side } })} />
         </Row>
+        <Row label={t.barSize}>
+          <Slider label={t.barSize} unit="%" min={70} max={150}
+            value={Math.round((config.bar.scale ?? 1) * 100)}
+            onChange={(v) => change({ bar: { scale: v / 100 } })} />
+        </Row>
         <Row label={t.barCentered} hint={t.barCenteredHint}>
           <Toggle label={t.barCentered} checked={config.bar.centered ?? false}
             onChange={(centered) => change({ bar: { centered } })} />
         </Row>
+        <Row label={t.barIconSize} hint={t.barIconSizeHint}>
+          <Segmented<DesktopIconSize> label={t.barIconSize} value={config.bar.iconSize ?? "medium"}
+            options={[
+              { value: "small", label: t.iconSizeSmall },
+              { value: "medium", label: t.iconSizeMedium },
+              { value: "large", label: t.iconSizeLarge },
+              { value: "custom", label: t.iconSizeCustom },
+            ]}
+            onChange={(iconSize) => {
+              // Adjusting by hand starts from the size there was.
+              const from = config.bar.iconSize ?? "medium";
+              change({ bar: iconSize === "custom" && from !== "custom"
+                ? { iconSize, customIconSize: BAR_ICON_STEPS[from] } : { iconSize } });
+            }} />
+        </Row>
+        <SubRow open={config.bar.iconSize === "custom"} label={t.iconSizeCustom}>
+          <Slider label={t.barIconSize} min={20} max={100} value={config.bar.customIconSize ?? 50} format={String}
+            onChange={(customIconSize) => change({ bar: { customIconSize } })} />
+        </SubRow>
         <Row label={t.replaceTaskbar} hint={t.replaceTaskbarHint}>
           <Toggle label={t.replaceTaskbar} checked={config.general.replaceTaskbar}
             onChange={(replaceTaskbar) => change({ general: { replaceTaskbar } })} />
@@ -937,13 +963,14 @@ export function App() {
           <div className="dashboard-sections">
             {([
               ["dashboard", t.dashboard], ["media", t.dashboardMedia], ["performance", t.dashboardPerformance],
-              ["weather", t.dashboardWeather], ["workspaces", t.dashboardWorkspaces], ["terminal", t.dashboardTerminal],
-            ] as const).map(([id, label]) => {
+              ["weather", t.dashboardWeather],
+            ] as const).map(([id, label], _, sections) => {
               const enabledSections = config.dashboard.sections ?? ["dashboard", "media", "performance", "weather", "workspaces"];
               const enabled = enabledSections.includes(id);
+              const shown = sections.filter(([section]) => enabledSections.includes(section)).length;
               return <Row key={id} label={label}>
                 <Toggle label={label} checked={enabled}
-                  disabled={enabled && enabledSections.length <= 1}
+                  disabled={enabled && shown <= 1}
                   onChange={(next) => change({ dashboard: { sections: next
                     ? [...enabledSections, id]
                     : enabledSections.filter((section) => section !== id) } })} />
