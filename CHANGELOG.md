@@ -6,6 +6,18 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.2.17]
+
+### English
+
+- **The shelf takes more than files**: a picture dragged from the browser onto the dashboard at the top stays there, ready to be dragged anywhere, and so do links and pieces of text. A click on the empty shelf, or its new button, pastes what you copied.
+- **Drag any app from the menu to the bar**: the apps the menu shows before you type anything can be dragged to the bar too. Only those in the search results could.
+
+### Español
+
+- **La bandeja acepta más que archivos**: una imagen arrastrada desde el navegador al panel de arriba se queda ahí, lista para arrastrarla a donde quieras, y lo mismo los enlaces y los trozos de texto. Un clic en la bandeja vacía, o su botón nuevo, pega lo que hayas copiado.
+- **Arrastra cualquier app del menú a la barra**: las apps que muestra el menú antes de escribir nada también se pueden arrastrar a la barra. Antes solo se podía con las de la búsqueda.
+
 ## [0.2.16]
 
 ### English
