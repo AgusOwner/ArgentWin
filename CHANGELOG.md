@@ -16,6 +16,62 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - **Las secciones del panel se ocultan de verdad**: los interruptores de «Secciones del panel» muestran y ocultan las tarjetas de Panel, Multimedia, Rendimiento y Tiempo, y el panel se ajusta al tamaño; siempre queda al menos una. Se han quitado los interruptores de «Espacios» y «Terminal», porque esas partes ya no existen.
 
+## [0.2.14]
+
+### English
+
+- **A bar clock in one weight**: the hours and the minutes are now equally bold, each in its own colour. A heavy hour beside a thin minute looked like two different clocks.
+
+### Español
+
+- **Un reloj de la barra con un solo grosor**: las horas y los minutos tienen ahora el mismo grosor, cada uno en su color. Unas horas muy gruesas junto a unos minutos muy finos parecían dos relojes distintos.
+
+## [0.2.13]
+
+### English
+
+- **A bar clock that reads**: the hours are in the main colour and the minutes in the text colour, each plain. They used to fade from the main colour into the third one, which disappeared into the bar when it was dark.
+- **The app's name, plain too**: the name of the open app on the bar is in the main colour, so its last letters no longer fade away.
+- **Gradients that never fade into the bar**: the battery, the power button, the profile picture and the line under the active app use a lighter main colour when the third colour does not stand out on the bar.
+
+### Español
+
+- **Un reloj de la barra que se lee**: las horas van en el color principal y los minutos en el del texto, cada uno sólido. Antes pasaban del color principal al tercero, que se perdía en la barra cuando era oscuro.
+- **El nombre de la app, también sólido**: el nombre de la app abierta en la barra va en el color principal, y sus últimas letras ya no se apagan.
+- **Degradados que nunca se pierden en la barra**: la batería, el botón de encendido, la foto de perfil y la línea bajo la app activa usan un color principal más claro cuando el tercer color no destaca sobre la barra.
+
+## [0.2.12]
+
+### English
+
+- **Custom colours that are really yours**: Settings → Appearance → Custom opens a colour editor for the main, secondary, tertiary, background and text colours. They are used exactly as you pick them; text only shifts when it would not be readable.
+- **Smoother while it starts**: listing the apps and reading their icons now gives way to the interface and to other programs, and no longer slows Norbanner's animations down.
+
+### Español
+
+- **Colores personalizados de verdad**: Configuración → Apariencia → Personalizado abre un editor para el color principal, el secundario, el terciario, el fondo y el texto. Se usan tal cual los eliges; el texto solo se ajusta si no se podría leer.
+- **Más fluido al arrancar**: listar las apps y leer sus iconos ahora cede el paso a la interfaz y a los demás programas, y ya no frena las animaciones de Norbanner.
+
+## [0.2.11]
+
+### English
+
+- **Solid settings**: the settings window no longer turns to glass with liquid glass on, so its words always read well.
+- **A second bar for the apps that do not fit**: the "›" button now opens a second bar beside the first, with the icons in a single column that grows down, instead of a large box. It keeps clear of the other panels and of the update bubble.
+- **Memory given back after every panel**: not only the launcher, the dashboard and the session panel, but any bubble or preview returns its memory when it closes. While nothing is open, it is given back every five minutes too.
+- **No more storm of lyrics lookups**: without a connection, a failed lookup was repeated hundreds of times in seconds and used the processor. It now waits longer after each failure.
+- **An animated wallpaper taken off leaves nothing behind**: Windows' video player closes with it, with its threads and memory. With a picture as the wallpaper, nothing of it starts.
+- **Covered, a video wallpaper gives its memory back**: after ten seconds behind the windows its player closes, and it goes on from where it was when the desktop shows again.
+
+### Español
+
+- **Ajustes sólidos**: la ventana de ajustes ya no se vuelve de cristal con el cristal líquido activado, así sus textos siempre se leen bien.
+- **Una segunda barra para las apps que no caben**: el botón «›» abre ahora una segunda barra al lado de la primera, con los iconos en una sola columna que crece hacia abajo, en vez de un cajón grande. No se encima con los demás paneles ni con el aviso de actualización.
+- **Memoria devuelta tras cada panel**: no solo el lanzador, el panel principal y el de sesión; cualquier burbuja o vista previa devuelve su memoria al cerrarse. Mientras no hay nada abierto, también se devuelve cada cinco minutos.
+- **Sin avalancha de búsquedas de letras**: sin conexión, una búsqueda fallida se repetía cientos de veces en segundos y gastaba procesador. Ahora espera más tras cada fallo.
+- **Un fondo animado que quitas no deja nada**: el reproductor de vídeo de Windows se cierra con él, con sus hilos y su memoria. Con una imagen como fondo, nada de eso arranca.
+- **Tapado, un fondo de vídeo devuelve su memoria**: a los diez segundos detrás de las ventanas se cierra su reproductor, y sigue donde iba cuando el escritorio vuelve a verse.
+
 ## [0.2.10]
 
 ### English

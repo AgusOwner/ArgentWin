@@ -256,6 +256,153 @@ impl Variant {
     }
 }
 
+/// The colours the user picked by hand (0xRRGGBB); the ones left out come
+/// from the scheme.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Custom {
+    pub primary: Option<u32>,
+    pub secondary: Option<u32>,
+    pub tertiary: Option<u32>,
+    pub surface: Option<u32>,
+    pub text: Option<u32>,
+}
+
+/// The least contrast the user's text keeps, so nothing becomes unreadable
+/// (Settings included, where it is put right).
+const MIN_TEXT_CONTRAST: f32 = 4.5;
+/// The same for large, bold text (WCAG's large text).
+const MIN_LARGE_TEXT_CONTRAST: f32 = 3.0;
+
+impl Color {
+    const BLACK: Self = Self::rgba(0.0, 0.0, 0.0, 1.0);
+    const WHITE: Self = Self::rgba(1.0, 1.0, 1.0, 1.0);
+
+    /// WCAG relative luminance.
+    fn luminance(self) -> f32 {
+        let l = |v: f32| {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * l(self.r) + 0.7152 * l(self.g) + 0.0722 * l(self.b)
+    }
+
+    fn contrast(self, other: Self) -> f32 {
+        let (a, b) = (self.luminance(), other.luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    /// Black or white, whichever reads better on this colour.
+    fn ink(self) -> Self {
+        if self.contrast(Self::WHITE) >= self.contrast(Self::BLACK) {
+            Self::WHITE
+        } else {
+            Self::BLACK
+        }
+    }
+
+    /// This colour, moved towards black or white only as far as it takes to
+    /// read on `ground`.
+    fn readable_on(self, ground: Self) -> Self {
+        self.with_contrast(ground, MIN_TEXT_CONTRAST)
+    }
+
+    /// The same for large, bold text (a clock's digits), which reads with
+    /// less contrast: the colour is kept whenever it reads.
+    #[must_use]
+    pub fn legible_large_on(self, ground: Self) -> Self {
+        self.with_contrast(ground, MIN_LARGE_TEXT_CONTRAST)
+    }
+
+    /// Whether large, bold text or a shape in this colour stands out on
+    /// `ground` as it is.
+    #[must_use]
+    pub fn stands_out_on(self, ground: Self) -> bool {
+        self.contrast(ground) >= MIN_LARGE_TEXT_CONTRAST
+    }
+
+    /// This colour, lighter on a dark `ground` or darker on a light one.
+    #[must_use]
+    pub fn towards_ink_of(self, ground: Self, amount: f32) -> Self {
+        self.mix(ground.ink(), amount)
+    }
+
+    fn with_contrast(self, ground: Self, least: f32) -> Self {
+        let ink = ground.ink();
+        (0..=20)
+            .map(|step| self.mix(ink, step as f32 / 20.0))
+            .find(|c| c.contrast(ground) >= least)
+            .unwrap_or(ink)
+    }
+}
+
+impl Palette {
+    /// The scheme with the user's own colours in it, exactly as picked.
+    fn customized(mut self, custom: &Custom) -> Self {
+        if let Some(surface) = custom.surface.map(Color::from_u32) {
+            let ink = surface.ink();
+            let step = |amount| surface.mix(ink, amount);
+            self.surface = surface;
+            self.surface_dim = surface;
+            self.surface_bright = step(0.18);
+            self.surface_container_lowest = step(0.02);
+            self.surface_container_low = step(0.04);
+            self.surface_container = step(0.07);
+            self.surface_container_high = step(0.11);
+            self.surface_container_highest = step(0.15);
+            self.outline = step(0.5);
+            self.outline_variant = step(0.25);
+            self.on_surface = step(0.9).readable_on(surface);
+            self.on_surface_variant = step(0.72).readable_on(surface);
+            self.inverse_surface = step(0.9);
+            self.inverse_on_surface = surface;
+        }
+        // Each accent with its ink, and a container between it and the surface.
+        let surface = self.surface;
+        let accent = |rgb: u32| {
+            let colour = Color::from_u32(rgb);
+            let container = surface.mix(colour, 0.35);
+            let on = colour.mix(container.ink(), 0.6).readable_on(container);
+            (colour, colour.ink(), container, on)
+        };
+        if let Some(rgb) = custom.primary {
+            (
+                self.primary,
+                self.on_primary,
+                self.primary_container,
+                self.on_primary_container,
+            ) = accent(rgb);
+        }
+        if let Some(rgb) = custom.secondary {
+            (
+                self.secondary,
+                self.on_secondary,
+                self.secondary_container,
+                self.on_secondary_container,
+            ) = accent(rgb);
+        }
+        if let Some(rgb) = custom.tertiary {
+            (
+                self.tertiary,
+                self.on_tertiary,
+                self.tertiary_container,
+                self.on_tertiary_container,
+            ) = accent(rgb);
+        }
+        self.with_text(custom.text)
+    }
+
+    fn with_text(mut self, text: Option<u32>) -> Self {
+        if let Some(text) = text.map(Color::from_u32) {
+            self.on_surface = text.readable_on(self.surface);
+            self.on_surface_variant = text.mix(self.surface, 0.22).readable_on(self.surface);
+        }
+        self
+    }
+}
+
 /// A resolved colour theme.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Theme {
@@ -283,6 +430,24 @@ impl Theme {
             variant,
             palette: Palette::from_scheme(scheme),
         }
+    }
+
+    /// The theme with the user's own colours. A background of their own also
+    /// decides whether it counts as dark.
+    #[must_use]
+    pub fn customized(mut self, custom: &Custom) -> Self {
+        self.palette = self.palette.customized(custom);
+        if custom.surface.is_some() {
+            self.dark = self.palette.surface.ink() == Color::WHITE;
+        }
+        self
+    }
+
+    /// The theme for liquid glass, the user's text colour kept as picked.
+    #[must_use]
+    pub fn liquid(mut self, custom: &Custom) -> Self {
+        self.palette = self.palette.liquid(self.dark).with_text(custom.text);
+        self
     }
 }
 
@@ -346,6 +511,71 @@ mod tests {
             // light by it.
             assert!((p.surface.a - 1.0).abs() < f32::EPSILON);
         }
+    }
+
+    #[test]
+    fn custom_colours_are_used_as_picked() {
+        let custom = Custom {
+            primary: Some(0xd3_2f_2f),
+            secondary: Some(0x00_ff_88),
+            tertiary: Some(0x12_34_56),
+            surface: Some(0xff_f0_e0),
+            text: Some(0x20_10_40),
+        };
+        let theme = Theme::from_source(0xd3_2f_2f, true, Variant::TonalSpot).customized(&custom);
+        for p in [theme.palette, theme.liquid(&custom).palette] {
+            assert_eq!(p.primary.hex(), "d32f2f");
+            assert_eq!(p.secondary.hex(), "00ff88");
+            assert_eq!(p.tertiary.hex(), "123456");
+            assert_eq!(p.surface.hex(), "fff0e0");
+            assert_eq!(p.on_surface.hex(), "201040");
+        }
+        assert!(!theme.dark, "a pale background is a light theme");
+    }
+
+    #[test]
+    fn custom_text_always_reads() {
+        for rgb in [0x00_00_00, 0x80_80_80, 0xff_ff_ff, 0xd3_2f_2f] {
+            let custom = Custom {
+                primary: Some(rgb),
+                surface: Some(rgb),
+                text: Some(rgb),
+                ..Custom::default()
+            };
+            let p = Theme::from_source(rgb, true, Variant::TonalSpot)
+                .customized(&custom)
+                .palette;
+            for (text, ground) in [
+                (p.on_surface, p.surface),
+                (p.on_surface_variant, p.surface),
+                (p.on_primary, p.primary),
+                (p.on_primary_container, p.primary_container),
+            ] {
+                assert!(text.contrast(ground) >= MIN_TEXT_CONTRAST, "{rgb:06x}");
+            }
+        }
+    }
+
+    #[test]
+    fn large_text_keeps_a_colour_that_reads() {
+        let black = Color::from_u32(0x00_00_00);
+        // A strong red reads on black as it is.
+        assert_eq!(
+            Color::from_u32(0xd3_2f_2f).legible_large_on(black).hex(),
+            "d32f2f"
+        );
+        // A dark grey does not: it is lightened just enough.
+        let grey = Color::from_u32(0x31_31_31).legible_large_on(black);
+        assert!(grey.contrast(black) >= MIN_LARGE_TEXT_CONTRAST);
+        assert!(grey.contrast(black) < MIN_LARGE_TEXT_CONTRAST + 0.5);
+        assert!(!Color::from_u32(0x31_31_31).stands_out_on(black));
+        assert!(Color::from_u32(0xd3_2f_2f).stands_out_on(black));
+    }
+
+    #[test]
+    fn no_custom_colours_leave_the_scheme_alone() {
+        let theme = Theme::from_source(0x4285f4, true, Variant::Vibrant);
+        assert_eq!(theme.customized(&Custom::default()), theme);
     }
 
     #[test]
