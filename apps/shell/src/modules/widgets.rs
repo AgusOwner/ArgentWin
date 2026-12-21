@@ -605,7 +605,7 @@ fn draw_fence(ui: &mut Ui, fence: &Fence, bounds: Rect, palettes: (Palette, Pale
     let r = fence.rect;
     let scale = category_scale(ui.config.desktop.icon_size_px());
     let hit_scale = category_hit_scale(ui.config.desktop.icon_size_px());
-    let radius = 18.0 * scale;
+    let radius = 18.0 * scale * ui.config.appearance.rounding.scale;
     match fence.background.as_str() {
         "none" => {}
         _ if ui.p.glass.is_some() => liquid_glass(ui, r, radius, bounds),
@@ -757,6 +757,7 @@ fn drop_places(ui: &mut Ui, slots: &[Rect], targets: &[Rect], fade: f32) {
         return;
     }
     let p = *ui.pal;
+    let rounding = ui.config.appearance.rounding.scale;
     let Some((px, py)) = ui.pointer else {
         return;
     };
@@ -777,14 +778,14 @@ fn drop_places(ui: &mut Ui, slots: &[Rect], targets: &[Rect], fade: f32) {
         let r = slot.inset(7.0);
         ui.p.glow(
             r,
-            16.0,
+            16.0 * rounding,
             p.primary.with_alpha((0.18 + 0.3 * ripple) * near),
             10.0,
         );
-        ui.p.rect(r, 16.0, p.primary.with_alpha(0.13 * near));
+        ui.p.rect(r, 16.0 * rounding, p.primary.with_alpha(0.13 * near));
         ui.p.outline(
             r,
-            16.0,
+            16.0 * rounding,
             1.8,
             p.primary.with_alpha((0.45 + 0.55 * ripple) * near),
         );
@@ -795,14 +796,14 @@ fn drop_places(ui: &mut Ui, slots: &[Rect], targets: &[Rect], fade: f32) {
         let r = target.inset(5.0);
         ui.p.glow(
             r,
-            18.0,
+            18.0 * rounding,
             p.primary.with_alpha((0.6 + 0.3 * breath) * fade),
             22.0,
         );
-        ui.p.rect(r, 18.0, p.primary.with_alpha(0.3 * fade));
+        ui.p.rect(r, 18.0 * rounding, p.primary.with_alpha(0.3 * fade));
         ui.p.outline(
             r,
-            16.0,
+            16.0 * rounding,
             2.2,
             p.primary.with_alpha((0.75 + 0.25 * breath) * fade),
         );

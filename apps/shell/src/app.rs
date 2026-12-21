@@ -3305,6 +3305,7 @@ impl App {
             glass: crate::ui::glass(&self.config, &self.theme.palette)
                 .map(|(_, c)| (self.config.theme.glass_tint, c)),
             moving: crate::ui::desktop_moves(&self.config, &self.state),
+            rounding: self.config.appearance.rounding.scale,
         }
     }
 
