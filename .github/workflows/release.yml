@@ -247,7 +247,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/Assert-ReleaseAntivirus.ps1 -ReportDirectory antivirus-report -Path `
-            target/release/norbanner-settings.exe,apps/settings/src-tauri/binaries/norbanner-x86_64-pc-windows-msvc.exe,"target/release/bundle/nsis/Norbanner_${env:VERSION}_x64-setup.exe"
+            target/release/norbanner-settings.exe,apps/settings/src-tauri/binaries/norbanner-x86_64-pc-windows-msvc.exe,apps/settings/src-tauri/binaries/norbanner-splash.exe,"target/release/bundle/nsis/Norbanner_${env:VERSION}_x64-setup.exe"
 
       - name: Keep antivirus verification evidence
         if: always() && (env.SIGNING_MODE == 'Production' || env.SIGNING_MODE == 'Unsigned')

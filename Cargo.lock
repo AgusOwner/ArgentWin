@@ -2308,6 +2308,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "norbanner-splash"
+version = "0.2.17"
+dependencies = [
+ "windows",
+]
+
+[[package]]
 name = "norbanner-theme"
 version = "0.2.17"
 dependencies = [

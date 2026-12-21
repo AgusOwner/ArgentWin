@@ -37,11 +37,15 @@ try {
     $target = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory
     cargo build --release -p norbanner @targetArgs
     if ($LASTEXITCODE) { throw 'cargo build norbanner failed' }
+    # The animated window the installer shows (see installer/hooks.nsh).
+    cargo build --release -p norbanner-splash @targetArgs
+    if ($LASTEXITCODE) { throw 'cargo build norbanner-splash failed' }
 
     # Tauri bundles sidecars from src-tauri/binaries/<name>-<target triple>.exe.
     $binaries = Join-Path $root 'apps/settings/src-tauri/binaries'
     New-Item -ItemType Directory -Force $binaries -ErrorAction Stop | Out-Null
     Copy-Item (Join-Path $target "$release/norbanner.exe") (Join-Path $binaries "norbanner-$triple.exe") -Force -ErrorAction Stop
+    Copy-Item (Join-Path $target "$release/norbanner-splash.exe") $binaries -Force -ErrorAction Stop
 
     $localKey = Join-Path $env:USERPROFILE '.tauri\norbanner.key'
     if (-not $env:TAURI_SIGNING_PRIVATE_KEY -and (Test-Path $localKey)) {
