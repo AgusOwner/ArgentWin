@@ -16,6 +16,72 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - **Logo en GIF animado en la barra**: un logo en GIF animado ahora se mueve también en la barra, no solo en la vista previa de Ajustes. Se pausa cuando la barra está oculta o hay una app a pantalla completa, y un GIF demasiado grande o demasiado largo sigue quieto, como antes.
 
+## [0.2.19]
+
+### English
+
+- **A bar on the top or bottom no longer crowds**: the clock and the keyboard-layout text now get the space they need, so the seconds no longer touch the volume icon and the layout text is no longer squeezed between the microphone and Wi-Fi.
+- **A bar size of its own**: the Bar size setting lets you set the bar from 70 to 150 %, like the dashboard's Size. It changes only the bar, applies live and moves the reserved screen space with it; the rest keeps the global scale.
+- **Dashboard sections that really hide**: the switches in Dashboard sections now show and hide the Dashboard, Media, Performance and Weather cards, and the dashboard resizes to fit; at least one always stays. The Workspaces and Terminal switches are gone, since those parts no longer exist.
+- **Windows and player together in a playing app's card**: hovering a bar app with several windows while it plays or has paused audio or video now shows the window pictures as usual, with the player below them. Each window row has its own close button. With the player, the card lists up to 5 windows instead of 6.
+- **Rounding reaches more corners**: Scale → Rounding now also rounds the desktop edit panel, the control centre, the right-click menu, the category fences and the widget selection glow. At 100 % nothing changes, and the frame's corners keep their own Corner rounding setting under Frame.
+- **Card opacity works with a wallpaper**: with transparency on, the Card opacity setting under Transparency now applies to the cards, low values included. With transparency off and liquid glass, nothing changes.
+
+### Español
+
+- **La barra arriba o abajo ya no se amontona**: el reloj y el idioma del teclado tienen ahora el espacio que necesitan, así que los segundos ya no tocan el icono del volumen y el texto del teclado no queda apretado entre el micrófono y el Wi-Fi.
+- **Un tamaño propio para la barra**: el ajuste «Tamaño de la barra» permite elegirlo del 70 al 150 %, igual que «Tamaño» del panel. Solo cambia la barra, se aplica al instante y mueve con ella el espacio reservado en la pantalla; lo demás sigue con la escala general.
+- **Las secciones del panel se ocultan de verdad**: los interruptores de «Secciones del panel» muestran y ocultan las tarjetas de Panel, Multimedia, Rendimiento y Tiempo, y el panel se ajusta al tamaño; siempre queda al menos una. Se han quitado los interruptores de «Espacios» y «Terminal», porque esas partes ya no existen.
+- **Ventanas y reproductor juntos en la tarjeta de una app que suena**: al pasar el ratón por una app de la barra con varias ventanas mientras reproduce o tiene en pausa audio o vídeo, la tarjeta muestra las imágenes de las ventanas como siempre, con el reproductor debajo. Cada fila de ventana tiene su propio botón de cerrar. Con el reproductor, la tarjeta lista hasta 5 ventanas en lugar de 6.
+- **El redondeo llega a más esquinas**: Escala → Redondeo ahora también redondea el panel de edición del escritorio, el centro de control, el menú del clic derecho, las vallas de categorías y el brillo al seleccionar un widget. Al 100 % no cambia nada, y las esquinas del marco mantienen su propio ajuste, «Redondeo de esquinas», en «Marco».
+- **La opacidad de las tarjetas funciona con un fondo de pantalla**: con la transparencia activada, la opción «Opacidad de las tarjetas» en «Transparencia» ya se aplica a las tarjetas, también con valores bajos. Con la transparencia desactivada y con el cristal líquido no cambia nada.
+
+## [0.2.18]
+
+### English
+
+- **Bar icons your size**: the apps on the bar can be small, medium or large, or any size from 20 to 100 with a slider, in Settings, Bar. The bar widens when they need it.
+- **An installer with a face**: installing shows Norbanner's dragon lighting up, a trail of light and the progress along the foot, instead of a plain Windows box. Still one double-click and no questions.
+
+### Español
+
+- **Iconos de la barra a tu medida**: las apps de la barra pueden ser pequeñas, medianas o grandes, o del tamaño que quieras de 20 a 100 con un control deslizante, en Ajustes, Barra. La barra se ensancha cuando hace falta.
+- **Un instalador con cara propia**: al instalar se enciende el dragón de Norbanner, con una estela de luz y el progreso a lo largo del pie, en lugar de una ventana gris de Windows. Sigue siendo un doble clic y sin preguntas.
+
+## [0.2.17]
+
+### English
+
+- **The shelf takes more than files**: a picture dragged from the browser onto the dashboard at the top stays there, ready to be dragged anywhere, and so do links and pieces of text. A click on the empty shelf, or its new button, pastes what you copied.
+- **Drag any app from the menu to the bar**: the apps the menu shows before you type anything can be dragged to the bar too. Only those in the search results could.
+
+### Español
+
+- **La bandeja acepta más que archivos**: una imagen arrastrada desde el navegador al panel de arriba se queda ahí, lista para arrastrarla a donde quieras, y lo mismo los enlaces y los trozos de texto. Un clic en la bandeja vacía, o su botón nuevo, pega lo que hayas copiado.
+- **Arrastra cualquier app del menú a la barra**: las apps que muestra el menú antes de escribir nada también se pueden arrastrar a la barra. Antes solo se podía con las de la búsqueda.
+
+## [0.2.16]
+
+### English
+
+- **Much less RAM at rest**: once nothing is open, Norbanner gives back the RAM it is not using. It used to keep all that its panels, previews and start had taken, and stayed near 100 MB until Windows needed it.
+- **The whole screen, to the last pixel**: on the main monitor, Norbanner stopped one pixel short of the right edge and a line of wallpaper showed there. It now covers the screen exactly, and Windows still does not take it for a full-screen app, which would pause some wallpaper programs.
+
+### Español
+
+- **Mucha menos RAM en reposo**: cuando no hay nada abierto, Norbanner devuelve la RAM que no está usando. Antes se quedaba con toda la que habían ocupado sus paneles, las vistas previas y el arranque, y seguía cerca de 100 MB hasta que Windows la necesitaba.
+- **Toda la pantalla, hasta el último píxel**: en el monitor principal, Norbanner se quedaba a un píxel del borde derecho y ahí se veía una línea del fondo. Ahora cubre la pantalla exacta, y Windows sigue sin tomarlo por una app en pantalla completa, lo que pausaría algunos programas de fondos.
+
+## [0.2.15]
+
+### English
+
+- **Lighter settings**: the settings window opens with about half the memory reserved, as it no longer uses the graphics card or a see-through window it did not need. While another window is in use, it gives back part of what it keeps.
+
+### Español
+
+- **Ajustes más ligeros**: la ventana de ajustes se abre con cerca de la mitad de memoria reservada, porque ya no usa la tarjeta gráfica ni una ventana transparente que no necesitaba. Mientras usas otra ventana, devuelve parte de lo que guarda.
+
 ## [0.2.14]
 
 ### English

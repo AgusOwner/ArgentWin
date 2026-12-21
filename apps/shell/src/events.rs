@@ -75,8 +75,8 @@ pub enum Event {
     PointerMoved,
     /// Files dragged from another program are over the dashboard, or left.
     FilesOver(bool),
-    /// Files were let go on the dashboard.
-    FilesDropped(Vec<std::path::PathBuf>),
+    /// Files, a picture or text were let go on the dashboard.
+    FilesDropped(crate::draft::Taken),
     WindowsChanged,
     TaskbarCreated,
     /// Time to see whether the graphics card is still there.

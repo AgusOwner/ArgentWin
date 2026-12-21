@@ -205,15 +205,19 @@ impl DashState {
 struct Layout {
     user_h: f32,
     row_h: f32,
+    media_h: f32,
     date_w: f32,
     calendar_w: f32,
     resources_w: f32,
+    weather_w: f32,
     media_w: f32,
     shelf_h: f32,
 }
 
-fn layout(ui: &Ctx) -> Layout {
+fn layout(ui: &Ctx, page: Page) -> Layout {
     let t = ui.t;
+    let shows = |section: &str| page == Page::Weather || ui.config.dashboard.shows(section);
+    let dashboard = shows("dashboard");
     // Compact: the calendar's cell sets the panel's height and much of its
     // width.
     let cell = t.font.normal * 1.85;
@@ -236,32 +240,46 @@ fn layout(ui: &Ctx) -> Layout {
     } else {
         t.dash_media_width
     };
+    let user_h = theme::PROFILE_AVATAR_HEIGHT + t.padding.large * 2.0;
+    let row_h = cell * 7.0 + t.font.large * 2.0 + t.padding.large * 2.0;
+    let column = t.font.normal * 10.5 + t.padding.large * 2.0;
+    let shown = |on: bool, length: f32| if on { length } else { 0.0 };
     Layout {
-        user_h: theme::PROFILE_AVATAR_HEIGHT + t.padding.large * 2.0,
-        row_h: cell * 7.0 + t.font.large * 2.0 + t.padding.large * 2.0,
-        date_w,
-        calendar_w: cell * 7.0 + t.padding.large * 2.0,
-        resources_w: t.font.normal * 10.5 + t.padding.large * 2.0,
-        media_w: media,
+        user_h: shown(dashboard || shows("weather"), user_h),
+        row_h: shown(dashboard || shows("performance"), row_h),
+        media_h: shown(shows("media"), user_h + t.spacing.medium + row_h),
+        date_w: shown(dashboard, date_w),
+        calendar_w: shown(dashboard, cell * 7.0 + t.padding.large * 2.0),
+        resources_w: shown(shows("performance"), column),
+        weather_w: shown(shows("weather"), column),
+        media_w: shown(shows("media"), media),
         shelf_h: t.font.normal * 4.0,
     }
 }
 
-/// The drawer's natural size.
-pub fn size(ui: &Ctx) -> (f32, f32) {
+fn span(lengths: &[f32], gap: f32) -> f32 {
+    let shown = lengths.iter().filter(|length| **length > 0.0);
+    shown.clone().sum::<f32>() + gap * (shown.count() as f32 - 1.0).max(0.0)
+}
+
+/// The drawer's natural size: the sections the user chose, or all of them for
+/// the forecast.
+pub fn size(ui: &Ctx, page: Page) -> (f32, f32) {
     let t = ui.t;
-    let l = layout(ui);
+    let l = layout(ui, page);
     let gap = t.spacing.medium;
-    let left = l.date_w + l.calendar_w + l.resources_w + gap * 2.0;
-    let w = left + gap + l.media_w + t.padding.large * 2.0;
-    let h = l.user_h + gap + l.row_h + gap + l.shelf_h + t.padding.large * 2.0;
+    let left = span(&[l.date_w, l.calendar_w, l.resources_w], gap).max(l.weather_w);
+    let w = span(&[left, l.media_w], gap) + t.padding.large * 2.0;
+    let main_h = span(&[l.user_h, l.row_h], gap).max(l.media_h);
+    let h = main_h + gap + l.shelf_h + t.padding.large * 2.0;
     (w, h)
 }
 
-/// Kept for the drawer's placement: the dashboard and the forecast share one
-/// size, so there is no jump when the weather card opens its full page.
-pub fn animated_size(ui: &Ctx, _dash: &DashState, _now: Instant) -> (f32, f32) {
-    size(ui)
+/// Kept for the drawer's placement: the forecast takes the room of every
+/// section, so with all of them shown there is no jump when the weather card
+/// opens its full page.
+pub fn animated_size(ui: &Ctx, dash: &DashState, _now: Instant) -> (f32, f32) {
+    size(ui, dash.page)
 }
 
 pub fn draw(ui: &mut Ui, rect: Rect, dash: &DashState) {
@@ -324,33 +342,74 @@ fn weather_page(ui: &mut Ui, area: Rect) {
 
 fn dashboard_page(ui: &mut Ui, area: Rect, dash: &DashState) {
     let t = *ui.t;
-    let l = layout(&ui.ctx());
+    let l = layout(&ui.ctx(), Page::Dashboard);
+    let shows = |section: &str| ui.config.dashboard.shows(section);
+    let (show_dashboard, show_media, show_performance, show_weather) = (
+        shows("dashboard"),
+        shows("media"),
+        shows("performance"),
+        shows("weather"),
+    );
     let gap = t.spacing.medium;
     let shelf = Rect::new(area.x, area.bottom() - l.shelf_h, area.w, l.shelf_h);
     super::shelf::draw(ui, shelf);
     let area = Rect::new(area.x, area.y, area.w, area.h - l.shelf_h - gap);
     let media_x = area.right() - l.media_w;
-    let main_w = media_x - gap - area.x;
+    let main_right = if show_media {
+        media_x - gap
+    } else {
+        area.right()
+    };
+    let main_w = main_right - area.x;
     // The weather summary gets a little room for its icon badge and its
     // temperature; the profile card keeps the rest of the top row.
-    let weather_w = (main_w * 0.32).max(l.date_w * 1.2).min(main_w * 0.40);
-    let weather = Rect::new(area.x, area.y, weather_w, l.user_h);
-    let user_x = weather.right() + gap;
-    let user = Rect::new(user_x, area.y, (media_x - gap - user_x).max(1.0), l.user_h);
-    let row_y = area.y + l.user_h + gap;
+    let weather_w = if show_dashboard {
+        (main_w * 0.32).max(l.date_w * 1.2).min(main_w * 0.40)
+    } else {
+        main_w
+    };
+    let top_h = if show_dashboard || show_performance {
+        l.user_h
+    } else {
+        area.h
+    };
+    let weather = Rect::new(area.x, area.y, weather_w, top_h);
+    let user_x = if show_weather {
+        weather.right() + gap
+    } else {
+        area.x
+    };
+    let user = Rect::new(user_x, area.y, (main_right - user_x).max(1.0), l.user_h);
+    let row_y = if show_dashboard || show_weather {
+        area.y + l.user_h + gap
+    } else {
+        area.y
+    };
     let row_h = area.bottom() - row_y;
     let date = Rect::new(area.x, row_y, l.date_w, row_h);
     let calendar_x = date.right() + gap;
     let calendar = Rect::new(calendar_x, row_y, l.calendar_w, row_h);
-    let resources_x = calendar.right() + gap;
-    let resources = Rect::new(resources_x, row_y, media_x - gap - resources_x, row_h);
+    let resources_x = if show_dashboard {
+        calendar.right() + gap
+    } else {
+        area.x
+    };
+    let resources = Rect::new(resources_x, row_y, main_right - resources_x, row_h);
     let media = Rect::new(media_x, area.y, l.media_w, area.h);
-    super::weather::summary(ui, weather);
-    user_card(ui, user);
-    date_card(ui, date);
-    calendar_card(ui, calendar, dash);
-    resources_card(ui, resources, dash);
-    media_card(ui, media);
+    if show_weather {
+        super::weather::summary(ui, weather);
+    }
+    if show_dashboard {
+        user_card(ui, user);
+        date_card(ui, date);
+        calendar_card(ui, calendar, dash);
+    }
+    if show_performance {
+        resources_card(ui, resources, dash);
+    }
+    if show_media {
+        media_card(ui, media);
+    }
 }
 
 fn user_card(ui: &mut Ui, rect: Rect) {
@@ -1024,6 +1083,13 @@ mod tests {
     fn gigabytes_stay_short() {
         assert_eq!(gigabytes(8_700_000_000), "8.1 GB");
         assert_eq!(gigabytes(374_500_000_000), "349 GB");
+    }
+
+    #[test]
+    fn hidden_cards_take_neither_room_nor_a_gap() {
+        assert_eq!(span(&[10.0, 0.0, 20.0], 5.0), 35.0);
+        assert_eq!(span(&[0.0, 7.0], 5.0), 7.0);
+        assert_eq!(span(&[0.0, 0.0], 5.0), 0.0);
     }
 
     #[test]

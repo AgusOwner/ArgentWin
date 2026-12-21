@@ -21,14 +21,9 @@
         "resizable": true,
         "maximizable": true,
         "decorations": false,
-        "transparent": true,
         "shadow": true,
         "center": true,
-        "windowEffects": {
-          "effects": [
-            "acrylic"
-          ]
-        }
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu"
       }
     ],
     "security": {
