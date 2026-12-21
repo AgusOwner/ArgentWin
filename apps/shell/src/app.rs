@@ -6819,13 +6819,14 @@ impl App {
             self.state.battery = battery;
             self.mark_all_dirty();
         }
-        let resources_visible = self.screens.iter().any(|screen| {
-            screen.dashboard.wanted
-                && matches!(
-                    screen.dash_state.page,
-                    crate::modules::dashboard::Page::Dashboard
-                )
-        });
+        let resources_visible = self.config.dashboard.shows("performance")
+            && self.screens.iter().any(|screen| {
+                screen.dashboard.wanted
+                    && matches!(
+                        screen.dash_state.page,
+                        crate::modules::dashboard::Page::Dashboard
+                    )
+            });
         if resources_visible {
             let usage = self.sampler.sample();
             if usage != self.state.usage {

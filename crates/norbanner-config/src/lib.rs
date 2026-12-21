@@ -361,7 +361,8 @@ section!(
     /// The drawer at the top: date, calendar, media, resources.
     Dashboard {
         enabled: bool = true,
-        /// Ordered dashboard tabs. `terminal` is available but hidden by default.
+        /// The sections it shows: `dashboard`, `media`, `performance` and
+        /// `weather`. Other ids, like the old `workspaces`, are ignored.
         sections: Vec<String> = vec!["dashboard".into(), "media".into(), "performance".into(), "weather".into(), "workspaces".into()],
         show_on_hover: bool = true,
         drag_threshold: f32 = 50.0,
@@ -386,6 +387,15 @@ section!(
         scale: f32 = 1.0,
     }
 );
+
+impl Dashboard {
+    /// Whether it shows `section`: `dashboard` (the user, the date and the
+    /// calendar), `media`, `performance` or `weather`.
+    #[must_use]
+    pub fn shows(&self, section: &str) -> bool {
+        self.sections.iter().any(|id| id == section)
+    }
+}
 
 section!(
     /// The app launcher at the bottom.
@@ -1042,6 +1052,12 @@ impl Config {
             }
         }
         self.dashboard.scale = self.dashboard.scale.clamp(0.7, 1.5);
+        if !["dashboard", "media", "performance", "weather"]
+            .iter()
+            .any(|section| self.dashboard.shows(section))
+        {
+            self.dashboard.sections.push("dashboard".into());
+        }
         if !matches!(
             self.dashboard.lyrics_animation.as_str(),
             "beautiful" | "sweep" | "word" | "line" | "fade"
@@ -1318,6 +1334,49 @@ mod tests {
         assert_eq!(config.bar.entries.len(), 11);
         assert_eq!(config.dashboard.sections.len(), 5);
         assert!(!config.dashboard.sections.iter().any(|id| id == "terminal"));
+        Ok(())
+    }
+
+    #[test]
+    fn the_dashboard_shows_only_the_sections_in_its_list() {
+        let dashboard = Dashboard {
+            sections: vec!["media".into(), "weather".into()],
+            ..Dashboard::default()
+        };
+        assert!(dashboard.shows("media"));
+        assert!(dashboard.shows("weather"));
+        assert!(!dashboard.shows("dashboard"));
+        assert!(!dashboard.shows("performance"));
+    }
+
+    #[test]
+    fn a_dashboard_without_a_known_section_gets_the_dashboard_one() {
+        let sanitized = |sections: &[&str]| {
+            let mut config = Config::default();
+            config.dashboard.sections = sections.iter().map(|id| (*id).to_string()).collect();
+            config.sanitized().dashboard.sections
+        };
+        assert_eq!(sanitized(&[]), ["dashboard"]);
+        assert_eq!(
+            sanitized(&["workspaces", "terminal"]),
+            ["workspaces", "terminal", "dashboard"]
+        );
+        assert_eq!(sanitized(&["performance"]), ["performance"]);
+    }
+
+    #[test]
+    fn old_dashboard_lists_with_workspaces_or_terminal_still_load() -> Result<(), serde_json::Error>
+    {
+        let config: Config = serde_json::from_str(
+            r#"{"dashboard":{"sections":["media","workspaces","terminal"]}}"#,
+        )?;
+        let config = config.sanitized();
+        assert_eq!(
+            config.dashboard.sections,
+            ["media", "workspaces", "terminal"]
+        );
+        assert!(config.dashboard.shows("media"));
+        assert!(!config.dashboard.shows("dashboard"));
         Ok(())
     }
 
