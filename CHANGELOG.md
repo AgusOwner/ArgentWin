@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.2.15]
+
+### English
+
+- **Lighter settings**: the settings window opens with about half the memory reserved, as it no longer uses the graphics card or a see-through window it did not need. While another window is in use, it gives back part of what it keeps.
+
+### Español
+
+- **Ajustes más ligeros**: la ventana de ajustes se abre con cerca de la mitad de memoria reservada, porque ya no usa la tarjeta gráfica ni una ventana transparente que no necesitaba. Mientras usas otra ventana, devuelve parte de lo que guarda.
+
 ## [0.2.14]
 
 ### English
