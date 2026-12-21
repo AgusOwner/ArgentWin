@@ -133,6 +133,12 @@ fn preview() -> Result<()> {
             "own-commands",
             "own-gallery",
             "own-beside",
+            // The bar's app icons, by size.
+            "own-icons-20",
+            "own-icons-35",
+            "own-icons-50",
+            "own-icons-75",
+            "own-icons-100",
             "own-numbers",
             "own-centre",
             // Two monitors, with more apps than fit.
@@ -169,6 +175,10 @@ fn preview() -> Result<()> {
                 if view == "own-beside" {
                     config.launcher.side = config.bar.side;
                 }
+            }
+            if let Some(step) = view.strip_prefix("own-icons-") {
+                config.bar.icon_size = "custom".into();
+                config.bar.custom_icon_size = step.parse()?;
             }
             launcher.clear();
             launcher.query = match view {

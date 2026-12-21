@@ -26,6 +26,18 @@ copia la sección de la versión que se publica a la release de GitHub.
 - **El redondeo llega a más esquinas**: Escala → Redondeo ahora también redondea el panel de edición del escritorio, el centro de control, el menú del clic derecho, las vallas de categorías y el brillo al seleccionar un widget. Al 100 % no cambia nada, y las esquinas del marco mantienen su propio ajuste, «Redondeo de esquinas», en «Marco».
 - **La opacidad de las tarjetas funciona con un fondo de pantalla**: con la transparencia activada, la opción «Opacidad de las tarjetas» en «Transparencia» ya se aplica a las tarjetas, también con valores bajos. Con la transparencia desactivada y con el cristal líquido no cambia nada.
 
+## [0.2.18]
+
+### English
+
+- **Bar icons your size**: the apps on the bar can be small, medium or large, or any size from 20 to 100 with a slider, in Settings, Bar. The bar widens when they need it.
+- **An installer with a face**: installing shows Norbanner's dragon lighting up, a trail of light and the progress along the foot, instead of a plain Windows box. Still one double-click and no questions.
+
+### Español
+
+- **Iconos de la barra a tu medida**: las apps de la barra pueden ser pequeñas, medianas o grandes, o del tamaño que quieras de 20 a 100 con un control deslizante, en Ajustes, Barra. La barra se ensancha cuando hace falta.
+- **Un instalador con cara propia**: al instalar se enciende el dragón de Norbanner, con una estela de luz y el progreso a lo largo del pie, en lugar de una ventana gris de Windows. Sigue siendo un doble clic y sin preguntas.
+
 ## [0.2.17]
 
 ### English

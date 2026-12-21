@@ -302,6 +302,11 @@ section!(
         persistent: bool = true,
         /// Size of the bar, 1 = normal.
         scale: f32 = 1.0,
+        /// How large its app icons are: `small`, `medium`, `large` or
+        /// `custom` (`custom_icon_size`).
+        icon_size: String = "medium".into(),
+        /// 20 to 100; 50 is `medium`.
+        custom_icon_size: u32 = 50,
         /// An image file for the logo at the top (PNG with transparency
         /// works best); empty uses Norbanner's.
         logo: String = String::new(),
@@ -350,6 +355,19 @@ section!(
         folders: Vec<BarFolder> = Vec::new(),
     }
 );
+
+impl Bar {
+    /// How large the app icons are, from 20 to 100.
+    #[must_use]
+    pub fn icon_step(&self) -> u32 {
+        match self.icon_size.as_str() {
+            "small" => 35,
+            "large" => 75,
+            "custom" => self.custom_icon_size,
+            _ => 50,
+        }
+    }
+}
 
 /// An app folder in the bar: a name the user gave it and its apps' ids.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -957,6 +975,7 @@ impl Config {
         a.transparency.base = a.transparency.base.clamp(0.0, 1.0);
         a.transparency.layers = a.transparency.layers.clamp(0.0, 1.0);
         self.bar.workspaces.shown = self.bar.workspaces.shown.clamp(1, 20);
+        self.bar.custom_icon_size = self.bar.custom_icon_size.clamp(20, 100);
         // Lists saved before an item existed lack it: it joins, switched off,
         // before the clock (or last), so Settings offers it.
         if !self.bar.entries.iter().any(|e| e.id == "weather") {
@@ -1382,6 +1401,23 @@ mod tests {
         assert!(config.dashboard.shows("media"));
         assert!(!config.dashboard.shows("dashboard"));
         Ok(())
+    }
+
+    #[test]
+    fn bar_icons_have_three_sizes_or_one_from_20_to_100() {
+        let step = |name: &str, custom| {
+            let mut config = Config::default();
+            config.bar.icon_size = name.into();
+            config.bar.custom_icon_size = custom;
+            config.sanitized().bar.icon_step()
+        };
+        let sizes = ["small", "medium", "large", "?"].map(|name| step(name, 90));
+        assert_eq!(sizes, [35, 50, 75, 50]);
+        assert_eq!(
+            [5, 20, 64, 300].map(|n| step("custom", n)),
+            [20, 20, 64, 100]
+        );
+        assert_eq!(Config::default().bar.icon_step(), 50);
     }
 
     #[test]

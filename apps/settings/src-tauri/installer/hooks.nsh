@@ -1,6 +1,43 @@
 ; The dock (norbanner.exe) is a bundled sidecar, not the Tauri main binary, so the
 ; installer stops and starts it itself.
 
+; The animated window (apps/splash) shown instead of the installer's own. It
+; follows this window's progress bar, and brings this window back if the
+; install fails. Silent installs show neither.
+!define NORBANNER_SPLASH "${__FILEDIR__}\..\binaries\norbanner-splash.exe"
+!define MUI_CUSTOMFUNCTION_GUIINIT NorbannerShowSplash
+
+Function NorbannerShowSplash
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\norbanner-splash.exe" "${NORBANNER_SPLASH}"
+  ClearErrors
+  Exec '"$PLUGINSDIR\norbanner-splash.exe" $HWNDPARENT'
+  ${IfNot} ${Errors}
+    ; There, but not to be seen, neither on the screen nor on the taskbar:
+    ; layered (0x80000) at no opacity, and a tool window (0x80).
+    System::Call 'user32::GetWindowLong(p $HWNDPARENT, i -20) i .r0'
+    IntOp $0 $0 | 0x80080
+    System::Call 'user32::SetWindowLong(p $HWNDPARENT, i -20, i r0)'
+    System::Call 'user32::SetLayeredWindowAttributes(p $HWNDPARENT, i 0, i 0, i 2)'
+  ${EndIf}
+FunctionEnd
+
+; The installer's window is gone: the animated one says goodbye, and its file
+; can be deleted once it has.
+Function .onGUIEnd
+  StrCpy $0 0
+  ${Do}
+    FindWindow $1 "NorbannerSplash"
+    ${If} $1 = 0
+    ${OrIf} $0 >= 60
+      ${Break}
+    ${EndIf}
+    Sleep 100
+    IntOp $0 $0 + 1
+  ${Loop}
+  Sleep 150
+FunctionEnd
+
 ; Quits the dock, gives the Windows taskbar back and waits for every
 ; norbanner.exe (dock and watchdog) to exit, so its file can be replaced.
 !macro NORBANNER_STOP_DOCK
