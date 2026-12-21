@@ -326,3 +326,31 @@ jobs:
         run: |
           gh release create $env:GITHUB_REF_NAME (Get-ChildItem upload).FullName `
             --latest --notes-file notes.md --title "Norbanner $env:GITHUB_REF_NAME"
+
+      # Announces the new version in the Discord news channel. Skipped when the
+      # DISCORD_WEBHOOK_NOVEDADES secret is not set; a Discord failure does not
+      # fail the release, which is already published at this point.
+      - name: Announce the release on Discord
+        if: env.SIGNING_MODE == 'Production' || env.SIGNING_MODE == 'Unsigned'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_NOVEDADES }}
+        run: |
+          if (-not $env:DISCORD_WEBHOOK) { Write-Host 'DISCORD_WEBHOOK_NOVEDADES is not set; skipping.'; exit 0 }
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$env:GITHUB_REF_NAME"
+          $notes = (Get-Content notes.md -Raw).Trim()
+          if ($notes.Length -gt 3800) { $notes = $notes.Substring(0, 3800) + "`n…" }
+          $body = @{
+            username = 'Norbanner'
+            content  = '¡Nueva versión de Norbanner disponible!'
+            embeds   = @(@{
+              title       = "Norbanner $env:GITHUB_REF_NAME"
+              url         = $url
+              description = "$notes`n`n[Descargar](https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/Norbanner-Setup.exe)"
+              color       = 5793266
+              timestamp   = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            })
+          } | ConvertTo-Json -Depth 5
+          Invoke-RestMethod -Method Post -Uri $env:DISCORD_WEBHOOK -ContentType 'application/json; charset=utf-8' `
+            -Body ([Text.Encoding]::UTF8.GetBytes($body))
