@@ -300,6 +300,7 @@ impl App {
                 && self.config.desktop.wallpaper;
             if !waits && self.live.take().is_some() {
                 self.state.live = false;
+                self.rest_soon();
                 self.mark_desks_dirty();
             }
             return;
@@ -311,6 +312,7 @@ impl App {
             .is_some_and(|l| l.path() == Path::new(&path));
         if (!want || !same) && self.live.take().is_some() {
             self.state.live = false;
+            self.rest_soon();
             self.mark_desks_dirty();
         }
         if !want {
@@ -339,6 +341,9 @@ impl App {
         let covered = self.desks.iter().all(|d| d.covered && !d.raised());
         if let Some(live) = self.live.as_mut() {
             live.set_paused(covered);
+            if live.sleep(Instant::now()) {
+                self.rest_soon();
+            }
         }
     }
 
