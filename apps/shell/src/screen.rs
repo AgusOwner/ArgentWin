@@ -724,7 +724,7 @@ impl Screen {
         let (w, h) = self.logical_size();
         let fs = self.fullscreen.value(now).clamp(0.0, 1.0);
         let border = config.border.thickness * (1.0 - fs);
-        let full_bar = bar::width(t.bar_inner, config.border.thickness, t.padding.small);
+        let full_bar = bar::width_for(config, self.scale);
         let bar_target = if config.bar.persistent || self.bar_hovered {
             full_bar
         } else {
@@ -1331,6 +1331,7 @@ impl Screen {
         // The area inside the frame, in logical pixels.
         let scene_inner = self.scene.inner;
         let dash_tokens = Tokens::for_dashboard(config, self.scale);
+        let bar_tokens = Tokens::for_bar(config, self.scale);
         let pointer = self.pointer;
         let pressed = self.pressed.is_some() || self.drag.is_some();
         let mut hits = Vec::new();
@@ -1373,9 +1374,9 @@ impl Screen {
             };
             if placements.bar_width > config.border.thickness + 1.0 {
                 let full = bar::width(
-                    tokens.bar_inner,
+                    bar_tokens.bar_inner,
                     config.border.thickness,
-                    tokens.padding.small,
+                    bar_tokens.padding.small,
                 );
                 let reveal = ((placements.bar_width - config.border.thickness)
                     / (full - config.border.thickness).max(1.0))
@@ -1389,7 +1390,19 @@ impl Screen {
                 };
                 let before = ui.p.opacity;
                 ui.p.opacity = before * reveal;
-                bar::draw(&mut ui, full_rect, bar_state, monitor);
+                let mut bar_ui = Ui {
+                    p: &mut *ui.p,
+                    pal: ui.pal,
+                    t: &bar_tokens,
+                    config: ui.config,
+                    state: ui.state,
+                    hits: &mut *ui.hits,
+                    pointer: ui.pointer,
+                    pressed: ui.pressed,
+                    now: ui.now,
+                    layer: ui.layer,
+                };
+                bar::draw(&mut bar_ui, full_rect, bar_state, monitor);
                 ui.p.opacity = before;
                 ui.p.unclip();
             }
