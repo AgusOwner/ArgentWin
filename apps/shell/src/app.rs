@@ -1996,6 +1996,14 @@ impl App {
         let count = self.state.desktops.list.len();
         let mut apps: Vec<Vec<DesktopApp>> = vec![Vec::new(); count];
         for window in self.tracker.list_with_workspaces(true) {
+            if tracker::is_empty_frame(window.hwnd)
+                && self
+                    .window_desktops
+                    .as_ref()
+                    .is_none_or(|d| d.is_on_current(window.hwnd))
+            {
+                continue;
+            }
             let index = self
                 .window_desktops
                 .as_ref()
@@ -5230,6 +5238,12 @@ impl App {
                 });
                 self.close_keyboard_drawers();
                 self.mark_all_dirty();
+            }
+            Action::RenameItem(name) => {
+                // A name that is taken leaves the field open for another.
+                if self.rename_icon(&name) {
+                    self.close_keyboard_drawers();
+                }
             }
             Action::Desk(action) => self.desk_perform(action),
             Action::CalendarMonth(delta) => {

@@ -26,17 +26,18 @@ use windows::{
         UI::{
             Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow},
             WindowsAndMessaging::{
-                EnumWindows, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetClientRect,
-                GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowPlacement, GetWindowRect,
-                GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
-                IsWindowVisible, IsZoomed, PostMessageW, SM_CXPADDEDBORDER, SM_CXSIZEFRAME,
-                SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
-                SetWindowPos, WINDOWPLACEMENT, WM_CLOSE, WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW,
-                WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZE, WS_THICKFRAME,
+                EnumWindows, FindWindowExW, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetClassNameW,
+                GetClientRect, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowPlacement,
+                GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
+                IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW, SM_CXPADDEDBORDER,
+                SM_CXSIZEFRAME, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+                SWP_NOSIZE, SetWindowPos, WINDOWPLACEMENT, WM_CLOSE, WPF_RESTORETOMAXIMIZED,
+                WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZE,
+                WS_THICKFRAME,
             },
         },
     },
-    core::{BOOL, PWSTR},
+    core::{BOOL, PWSTR, w},
 };
 
 pub(crate) const APPS_FOLDER: &str = "shell:AppsFolder\\";
@@ -553,6 +554,23 @@ fn workspace_cloak_allowed(cloaked: u32, show_other_workspaces: bool) -> bool {
     // Do not expose suspended Store apps or owner-cloaked helper windows,
     // including mixed flags. Windows desktops and tiling WMs share SHELL.
     cloaked == 0 || (show_other_workspaces && cloaked == DWM_CLOAKED_SHELL)
+}
+
+/// A Store app's frame that Windows keeps hidden with no app inside: one it
+/// suspended or started ahead of time, which the taskbar does not show.
+/// Meaningful for windows of the current desktop only: Windows also hides
+/// the frames of apps open on other desktops.
+#[must_use]
+pub fn is_empty_frame(hwnd: isize) -> bool {
+    let hwnd = HWND(hwnd as *mut _);
+    class_name(hwnd) == FRAME_HOST_CLASS
+        && cloak_state(hwnd) == DWM_CLOAKED_SHELL
+        // SAFETY: Read-only queries. A minimized app also leaves its frame,
+        // so those are not taken for empty.
+        && unsafe {
+            !IsIconic(hwnd).as_bool()
+                && FindWindowExW(Some(hwnd), None, w!("Windows.UI.Core.CoreWindow"), None).is_err()
+        }
 }
 
 /// The desktop and the (hidden) taskbar: shell windows, not apps.

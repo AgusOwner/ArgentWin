@@ -6,6 +6,22 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **Closing a background app no longer loses your work**: if the app is asking whether to save, or still shows a window, Norbanner leaves it open instead of ending it after three seconds. The End task warning now says that all of the app's windows close.
+- **Drag to the Recycle Bin**: icons dropped on the Recycle Bin of Norbanner's desktop go to it. Windows asks first only about what does not fit and would be deleted for good.
+- **Rename from the desktop**: Rename in an icon's menu now lets you type the new name, instead of opening Properties. The file keeps its type and its place.
+- **No more hidden Store apps in the bar**: apps from the Microsoft Store that Windows keeps suspended, with no window to show, no longer appear as open.
+
+### Español
+
+- **Cerrar una app en segundo plano ya no pierde tu trabajo**: si la app está preguntando si guardas, o aún muestra una ventana, Norbanner la deja abierta en vez de cerrarla a la fuerza a los tres segundos. El aviso de Finalizar tarea dice ahora que se cierran todas las ventanas de la app.
+- **Arrastra a la Papelera**: los iconos que sueltas en la Papelera del escritorio de Norbanner van a ella. Windows solo pregunta antes por lo que no cabe y se borraría para siempre.
+- **Cambia nombres desde el escritorio**: Renombrar, en el menú de un icono, ahora te deja escribir el nombre nuevo en vez de abrir Propiedades. El archivo conserva su tipo y su sitio.
+- **Sin apps ocultas de la Tienda en la barra**: las apps de Microsoft Store que Windows mantiene suspendidas, sin ventana que mostrar, ya no aparecen como abiertas.
+
 ## [0.2.19]
 
 ### English

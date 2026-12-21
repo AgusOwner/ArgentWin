@@ -12,15 +12,15 @@ use std::{
 
 use windows::{
     Win32::{
-        Foundation::HWND,
         System::{
             Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, IServiceProvider},
             Variant::VARIANT,
         },
         UI::{
             Shell::{
-                FO_DELETE, FO_MOVE, FOF_ALLOWUNDO, FOLDERID_Desktop, FOLDERID_PublicDesktop,
-                IFolderView2, IShellBrowser, IShellItem, IShellWindows, KF_FLAG_DEFAULT,
+                FO_DELETE, FO_MOVE, FO_RENAME, FOF_ALLOWUNDO, FOF_NOCONFIRMATION,
+                FOF_WANTNUKEWARNING, FOLDERID_Desktop, FOLDERID_PublicDesktop, IFolderView2,
+                IShellBrowser, IShellItem, IShellWindows, KF_FLAG_DEFAULT,
                 SHCreateItemFromParsingName, SHFILEOPSTRUCTW, SHFileOperationW,
                 SHGetKnownFolderPath, SHOP_FILEPATH, SHObjectProperties, SID_STopLevelBrowser,
                 SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, SVGIO_ALLVIEW, SWC_DESKTOP,
@@ -297,24 +297,21 @@ pub fn reveal(path: &Path) {
     }
 }
 
-/// Moves a file or folder to the Recycle Bin, with Explorer's own
-/// confirmation and progress. `true` if it went.
-pub fn recycle(owner: isize, path: &Path) -> bool {
-    // Double-null-terminated list of one path.
-    let from: Vec<u16> = path
-        .as_os_str()
-        .to_string_lossy()
-        .encode_utf16()
-        .chain([0, 0])
-        .collect();
+/// Moves files and folders to the Recycle Bin, with Explorer's progress. It
+/// asks only about what does not fit there and would be deleted for good.
+/// `true` if they went.
+pub fn recycle(paths: &[PathBuf]) -> bool {
+    if paths.is_empty() {
+        return false;
+    }
+    let from = path_list(paths.iter().map(PathBuf::as_path));
     let mut operation = SHFILEOPSTRUCTW {
-        hwnd: HWND(owner as *mut _),
         wFunc: FO_DELETE,
         pFrom: PCWSTR(from.as_ptr()),
-        fFlags: FOF_ALLOWUNDO.0 as u16,
+        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING).0 as u16,
         ..Default::default()
     };
-    // SAFETY: The path buffer outlives the call.
+    // SAFETY: The list ends in two nulls and outlives the call.
     unsafe { SHFileOperationW(&mut operation) == 0 && !operation.fAnyOperationsAborted.as_bool() }
 }
 
@@ -341,6 +338,57 @@ pub fn move_into(paths: &[PathBuf], folder: &Path) -> bool {
     let to = path_list([folder]);
     let mut operation = SHFILEOPSTRUCTW {
         wFunc: FO_MOVE,
+        pFrom: PCWSTR(from.as_ptr()),
+        pTo: PCWSTR(to.as_ptr()),
+        fFlags: FOF_ALLOWUNDO.0 as u16,
+        ..Default::default()
+    };
+    // SAFETY: Both lists end in two nulls and outlive the call.
+    unsafe { SHFileOperationW(&mut operation) == 0 && !operation.fAnyOperationsAborted.as_bool() }
+}
+
+/// Whether Windows takes `name` for a file or folder.
+#[must_use]
+pub fn valid_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let device = ["CON", "PRN", "AUX", "NUL"]
+        .iter()
+        .any(|d| d.eq_ignore_ascii_case(stem))
+        || (stem.len() == 4
+            && stem.is_ascii()
+            && ["COM", "LPT"]
+                .iter()
+                .any(|d| d.eq_ignore_ascii_case(&stem[..3]))
+            && matches!(stem.as_bytes()[3], b'1'..=b'9'));
+    !name.is_empty()
+        && !device
+        && !name.ends_with(['.', ' '])
+        && !name
+            .chars()
+            .any(|c| c.is_control() || r#"\/:*?"<>|"#.contains(c))
+}
+
+/// Where the item at `path`, shown as `shown`, goes when it is called
+/// `typed`: beside itself, and still the same type of file when its
+/// extension is hidden or left out.
+#[must_use]
+pub fn renamed(path: &Path, shown: &str, typed: &str) -> PathBuf {
+    let extension = path
+        .extension()
+        .filter(|_| !path.is_dir())
+        .map(|x| format!(".{}", x.to_string_lossy()))
+        .unwrap_or_default();
+    let ends = |name: &str| name.to_lowercase().ends_with(&extension.to_lowercase());
+    let keep = !ends(typed) && (!ends(shown) || !typed.contains('.'));
+    path.with_file_name(format!("{typed}{}", if keep { &extension } else { "" }))
+}
+
+/// Renames a file or folder as Explorer does: Windows says why if it cannot,
+/// and Ctrl+Z in Explorer takes it back. `true` if it was renamed.
+pub fn rename(path: &Path, to: &Path) -> bool {
+    let (from, to) = (path_list([path]), path_list([to]));
+    let mut operation = SHFILEOPSTRUCTW {
+        wFunc: FO_RENAME,
         pFrom: PCWSTR(from.as_ptr()),
         pTo: PCWSTR(to.as_ptr()),
         fFlags: FOF_ALLOWUNDO.0 as u16,
@@ -380,6 +428,61 @@ pub fn new_folder(base: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_windows_refuses_are_told() {
+        for name in ["Notas 2", "año.txt", ".git", "común", "COM10", "console"] {
+            assert!(valid_name(name), "{name}");
+        }
+        for name in ["", "a/b", r"a\b", "que?", "fin.", "nul", "Com1.txt", "a\tb"] {
+            assert!(!valid_name(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_renamed_file_keeps_its_type() {
+        let to = |file: &str, shown: &str, typed: &str| {
+            let new = renamed(&Path::new(r"C:\no-hay").join(file), shown, typed);
+            new.file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default()
+        };
+        assert_eq!(to("Juego.lnk", "Juego", "Mi juego 1.2"), "Mi juego 1.2.lnk");
+        assert_eq!(to("foto.png", "foto", "playa"), "playa.png");
+        assert_eq!(to("foto.png", "foto", "playa.PNG"), "playa.PNG");
+        assert_eq!(to("foto.png", "foto.png", "playa"), "playa.png");
+        assert_eq!(to("nota.txt", "nota.txt", "nota.md"), "nota.md");
+        assert_eq!(to("sin", "sin", "otro"), "otro");
+    }
+
+    #[test]
+    fn files_and_folders_are_renamed() -> std::io::Result<()> {
+        let base = std::env::temp_dir().join(format!("norbanner-rename-{}", std::process::id()));
+        std::fs::create_dir_all(base.join("v1.0"))?;
+        std::fs::write(base.join("uña.txt"), "x")?;
+        let folder = renamed(&base.join("v1.0"), "v1.0", "v2");
+        let file = base.join("Uña.txt");
+        let done = rename(&base.join("v1.0"), &folder) && rename(&base.join("uña.txt"), &file);
+        let names: Vec<_> = std::fs::read_dir(&base)?
+            .filter_map(Result::ok)
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        std::fs::remove_dir_all(&base)?;
+        assert!(done && names.contains(&"v2".into()) && names.contains(&"Uña.txt".into()));
+        Ok(())
+    }
+
+    /// Leaves a small file in the user's Recycle Bin: run by hand.
+    #[test]
+    #[ignore = "puts a file in the Recycle Bin"]
+    fn files_go_to_the_bin() -> std::io::Result<()> {
+        let base = std::env::temp_dir().join(format!("norbanner-bin-{}", std::process::id()));
+        std::fs::create_dir_all(&base)?;
+        std::fs::write(base.join("norbanner ñ.txt"), "x")?;
+        assert!(!recycle(&[]));
+        assert!(recycle(std::slice::from_ref(&base)) && !base.exists());
+        Ok(())
+    }
 
     #[test]
     fn files_go_into_the_folder() -> std::io::Result<()> {

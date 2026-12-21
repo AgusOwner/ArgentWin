@@ -11,7 +11,7 @@ use std::{
 
 use norbanner_config::Config;
 use norbanner_core::{calc, fuzzy, geom::Rect, sdf::Blob};
-use norbanner_shell::{apps::App, session, wallpaper::Folder};
+use norbanner_shell::{apps::App, desktop_items, session, wallpaper::Folder};
 
 use super::{
     categories::{self, Category},
@@ -86,6 +86,9 @@ pub struct LauncherState {
     /// for `>keyboard `.
     pub layouts: Vec<(isize, String)>,
     pub layout: isize,
+    /// The desktop item being renamed (its id and the name shown), for
+    /// `>rename `.
+    pub renaming: Option<(String, String)>,
     /// What the last command is doing or did, and since when.
     pub status: Option<(Status, Instant)>,
 }
@@ -236,6 +239,7 @@ impl LauncherState {
     }
 
     pub fn clear(&mut self) {
+        self.renaming = None;
         self.view = View::Categories;
         self.list_first = 0;
         self.query.clear();
@@ -509,6 +513,10 @@ impl LauncherState {
                 }
                 match (name.as_str(), argument) {
                     ("keyboard", Some(filter)) => self.languages(filter),
+                    ("rename", Some(name)) if self.renaming.is_some() => {
+                        let old = self.renaming.as_ref().map_or("", |(_, shown)| shown);
+                        vec![rename_row(old, name)]
+                    }
                     _ => commands(rest, config),
                 }
             } else {
@@ -888,6 +896,23 @@ fn catalogue(config: &Config) -> Vec<Item> {
         Kind::Run(Action::Quit),
     );
     all
+}
+
+/// The row that renames a desktop item to what is typed, or says why not.
+fn rename_row(old: &str, typed: &str) -> Item {
+    let typed = typed.trim();
+    let from = word("rename_from").replace("{}", old);
+    if desktop_items::valid_name(typed) {
+        let run = Kind::Run(Action::RenameItem(typed.to_string()));
+        return command(typed, &from, icons::EDIT, run);
+    }
+    let problem = word(if typed.is_empty() {
+        "rename_type_name"
+    } else {
+        "rename_invalid"
+    });
+    let again = Kind::Complete(format!("rename {typed}"));
+    command(problem, &from, icons::EDIT, again)
 }
 
 fn commands(rest: &str, config: &Config) -> Vec<Item> {
@@ -1811,6 +1836,30 @@ mod tests {
             fit: Cell::new(5),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_desktop_item_is_renamed_from_its_own_row_only() {
+        let config = Config::default();
+        let mut launcher = LauncherState {
+            query: format!("{}rename Notas 2", config.launcher.action_prefix),
+            ..Default::default()
+        };
+        let rename = Kind::Run(Action::RenameItem("Notas 2".into()));
+        launcher.refresh(&[], &config);
+        assert!(launcher.items.iter().all(|item| item.kind != rename));
+
+        launcher.renaming = Some(("c:\\notas.txt".into(), "Notas".into()));
+        launcher.refresh(&[], &config);
+        assert_eq!(launcher.items.len(), 1);
+        assert_eq!(launcher.items[0].kind, rename);
+
+        launcher.query = format!("{}rename a/b", config.launcher.action_prefix);
+        launcher.refresh(&[], &config);
+        assert!(matches!(launcher.items[0].kind, Kind::Complete(_)));
+
+        launcher.clear();
+        assert_eq!(launcher.renaming, None);
     }
 
     #[test]

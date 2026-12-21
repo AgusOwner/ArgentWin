@@ -2,7 +2,10 @@
 //! category), selecting several (a rectangle, Ctrl+click), moving them
 //! together, sorting them and their menu.
 
-use std::{path::PathBuf, time::Instant};
+use std::{
+    path::{Path, PathBuf},
+    time::Instant,
+};
 
 use norbanner_config::FenceSetting;
 use norbanner_core::geom::Rect;
@@ -53,6 +56,12 @@ pub struct FenceDrag {
 /// A selection rectangle: its layer, its corners, and what was selected
 /// before it began.
 pub type Band = (usize, (f32, f32), (f32, f32), Vec<String>);
+
+/// What dragged items go into.
+enum DropInto {
+    Folder(PathBuf),
+    Bin,
+}
 
 /// Space at the top of a category box for its title.
 const FENCE_HEAD: f32 = 34.0;
@@ -452,8 +461,9 @@ impl App {
         let Some(pointer) = self.desks[i].pointer else {
             return (Vec::new(), Vec::new(), None, fade);
         };
-        // Over a folder they go into it: it lights up, nothing else.
-        if let Some((r, _)) = self.folder_under(i, &drag.ids, pointer) {
+        // Over a folder or the bin they go into it: it lights up, nothing
+        // else.
+        if let Some((r, _)) = self.under(i, &drag.ids, pointer) {
             return (Vec::new(), vec![r], None, fade);
         }
         if self.grouped() {
@@ -694,13 +704,19 @@ impl App {
 
     /// The folder at `at` on layer `i` that the dragged items `ids` can go
     /// into: where it is drawn and its path. Never one of them.
-    fn folder_under(&self, i: usize, ids: &[String], at: (f32, f32)) -> Option<(Rect, PathBuf)> {
+    fn under(&self, i: usize, ids: &[String], at: (f32, f32)) -> Option<(Rect, DropInto)> {
         let (id, r) = self.desks[i]
             .icons
             .iter()
             .find(|(id, r)| r.contains(at.0, at.1) && !ids.contains(id))?;
         let item = self.desk_items.iter().find(|item| item.id == *id)?;
-        if item.kind != desktop_items::Kind::Folder || self.files_of(ids).is_empty() {
+        if self.files_of(ids).is_empty() {
+            return None;
+        }
+        if item.id == desktop_items::RECYCLE_BIN {
+            return Some((*r, DropInto::Bin));
+        }
+        if item.kind != desktop_items::Kind::Folder {
             return None;
         }
         // A shortcut to a folder leads to it.
@@ -709,7 +725,7 @@ impl App {
         } else {
             PathBuf::from(&item.target)
         };
-        Some((*r, folder))
+        Some((*r, DropInto::Folder(folder)))
     }
 
     /// The files and folders among these items (the Recycle Bin is none).
@@ -721,9 +737,9 @@ impl App {
             .collect()
     }
 
-    /// Moves the dragged items into `folder`, off the UI thread: Windows may
-    /// ask something, or take its time.
-    fn put_in_folder(&mut self, ids: &[String], folder: PathBuf) {
+    /// Moves the dragged items into a folder or the bin, off the UI thread:
+    /// Windows may ask something, or take its time.
+    fn put_into(&mut self, ids: &[String], place: DropInto) {
         let files = self.files_of(ids);
         self.desk_selected.clear();
         self.mark_desks_dirty();
@@ -732,15 +748,75 @@ impl App {
             .spawn(move || {
                 // SAFETY: COM for this worker thread only.
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-                desktop_items::move_into(&files, &folder);
+                match place {
+                    DropInto::Folder(folder) => desktop_items::move_into(&files, &folder),
+                    DropInto::Bin => desktop_items::recycle(&files),
+                };
             });
     }
 
-    /// Drops the dragged items: in a folder, they go into it; in a category box, they take its category;
+    /// Opens the launcher's field with the item's name in it, to change it.
+    fn ask_icon_name(&mut self, id: &str) {
+        let item = self.desk_items.iter().find(|item| item.id == id);
+        // The Recycle Bin is no file, and without the launcher there is
+        // nowhere to type.
+        let Some(name) = item
+            .filter(|item| item.path.is_some() && self.config.launcher.enabled)
+            .map(|item| item.name.clone())
+        else {
+            return desktop_items::properties(id);
+        };
+        self.open_launcher_at(&format!("rename {name}"));
+        self.launcher.renaming = Some((id.to_string(), name));
+        self.refresh_launcher();
+    }
+
+    /// Renames the item asked for; `false` if the name is taken. Its place
+    /// and its category go with it.
+    pub(super) fn rename_icon(&mut self, typed: &str) -> bool {
+        let Some((id, shown)) = self.launcher.renaming.clone() else {
+            return true;
+        };
+        let to = desktop_items::renamed(Path::new(&id), &shown, typed);
+        let new = to.to_string_lossy().to_string();
+        if new == id {
+            return true;
+        }
+        let (old_key, new_key) = (id.to_lowercase(), new.to_lowercase());
+        if old_key != new_key && to.exists() {
+            self.tell(
+                crate::modules::notice::Kind::Failed,
+                word("rename_taken"),
+                typed,
+            );
+            return false;
+        }
+        let desktop = &mut self.config.desktop;
+        if let Some(cell) = desktop.icon_cells.get(&old_key).copied() {
+            desktop.icon_cells.insert(new_key.clone(), cell);
+            self.save_icon_cells();
+        }
+        if let Some(category) = self.config.desktop.icon_categories.get(&old_key).cloned() {
+            self.save_config(|c| {
+                c.desktop.icon_categories.insert(new_key, category);
+            });
+        }
+        self.desk_selected.clear();
+        let _ = std::thread::Builder::new()
+            .name("rename-file".into())
+            .spawn(move || {
+                // SAFETY: COM for this worker thread only.
+                let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+                desktop_items::rename(Path::new(&id), &to);
+            });
+        true
+    }
+
+    /// Drops the dragged items: in a folder or the bin, they go into it; in a category box, they take its category;
     /// placed freely, they keep their arrangement around the item grabbed.
     pub(super) fn drop_icons(&mut self, i: usize, drag: &IconDrag, at: (f32, f32)) {
-        if let Some((_, folder)) = self.folder_under(i, &drag.ids, at) {
-            return self.put_in_folder(&drag.ids, folder);
+        if let Some((_, place)) = self.under(i, &drag.ids, at) {
+            return self.put_into(&drag.ids, place);
         }
         if self.grouped() {
             let fence = self.desks[i]
@@ -973,7 +1049,7 @@ impl App {
             true,
         );
         match choice {
-            crate::menu::ShellChoice::Rename => desktop_items::properties(&ids[0]),
+            crate::menu::ShellChoice::Rename => self.ask_icon_name(&ids[0]),
             crate::menu::ShellChoice::Ours(899) => self.set_category(&ids, None),
             crate::menu::ShellChoice::Ours(PIN) => self.pin_path(&ids[0]),
             crate::menu::ShellChoice::Ours(n)

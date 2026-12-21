@@ -23,7 +23,10 @@ use windows::{
                 TerminateProcess, WaitForSingleObject,
             },
         },
-        UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, PostMessageW, WM_CLOSE},
+        UI::WindowsAndMessaging::{
+            EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible,
+            PostMessageW, WM_CLOSE,
+        },
     },
     core::{BOOL, HSTRING, PCWSTR, PWSTR, w},
 };
@@ -34,8 +37,9 @@ const GRACE_MS: u32 = 3000;
 /// Closes the program at `path`: asks each of its windows (hidden ones
 /// too, where tray apps keep theirs) to close, then ends the processes
 /// still running after a grace period. Tray apps often only hide on
-/// close, so asking is not always enough. Blocks: call it off the UI
-/// thread.
+/// close, so asking is not always enough. A program that still shows a
+/// window is left alone: it may be asking whether to save. Blocks: call it
+/// off the UI thread.
 pub fn quit(path: &str) {
     let pids: Vec<u32> = running_programs()
         .into_iter()
@@ -62,17 +66,57 @@ pub fn quit(path: &str) {
     // process handle is closed after use.
     unsafe {
         let _ = EnumWindows(Some(ask), LPARAM(&raw const pids as isize));
-        for pid in pids {
+        let mut left = Vec::new();
+        for &pid in &pids {
             let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid)
             else {
                 continue;
             };
-            if WaitForSingleObject(process, GRACE_MS) != WAIT_OBJECT_0 {
+            if WaitForSingleObject(process, GRACE_MS) == WAIT_OBJECT_0 {
+                let _ = CloseHandle(process);
+            } else {
+                left.push(process);
+            }
+        }
+        // Helper processes have no window of their own: the program is
+        // spared as a whole.
+        let asking = shows_window(&pids);
+        for process in left {
+            if !asking {
                 let _ = TerminateProcess(process, 0);
             }
             let _ = CloseHandle(process);
         }
     }
+}
+
+/// Whether any of these processes has a window the user can see, minimized
+/// ones included (a titled one: tray apps keep blank helpers).
+fn shows_window(pids: &[u32]) -> bool {
+    struct Search<'a> {
+        pids: &'a [u32],
+        found: bool,
+    }
+    unsafe extern "system" fn look(hwnd: HWND, data: LPARAM) -> BOOL {
+        // SAFETY: `data` is the address of `search` for this enumeration.
+        let search = unsafe { &mut *(data.0 as *mut Search) };
+        let mut pid = 0u32;
+        // SAFETY: Plain window queries.
+        search.found = unsafe {
+            GetWindowThreadProcessId(hwnd, Some(&raw mut pid));
+            search.pids.contains(&pid)
+                && IsWindowVisible(hwnd).as_bool()
+                && GetWindowTextLengthW(hwnd) > 0
+                && !crate::tracker::is_cloaked(hwnd)
+        };
+        BOOL(i32::from(!search.found))
+    }
+    let mut search = Search { pids, found: false };
+    // SAFETY: `search` outlives the enumeration, which is synchronous.
+    unsafe {
+        let _ = EnumWindows(Some(look), LPARAM(&raw mut search as isize));
+    }
+    search.found
 }
 
 use crate::{icons::IconImage, imagery};
@@ -304,7 +348,45 @@ fn running_programs() -> Vec<(u32, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{leaf, same_program, stem};
+    use super::{leaf, same_program, shows_window, stem};
+
+    #[test]
+    fn a_program_showing_a_window_is_told_from_one_that_hid() -> windows::core::Result<()> {
+        use windows::{
+            Win32::UI::WindowsAndMessaging::{
+                CreateWindowExW, DestroyWindow, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow,
+                WS_EX_NOACTIVATE, WS_POPUP,
+            },
+            core::w,
+        };
+        let pid = [std::process::id()];
+        // SAFETY: A window of this test, destroyed before it ends.
+        let (hidden, shown, hidden_again) = unsafe {
+            let window = CreateWindowExW(
+                WS_EX_NOACTIVATE,
+                w!("STATIC"),
+                w!("Save changes?"),
+                WS_POPUP,
+                0,
+                0,
+                20,
+                20,
+                None,
+                None,
+                None,
+                None,
+            )?;
+            let hidden = shows_window(&pid);
+            let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+            let shown = shows_window(&pid);
+            let _ = ShowWindow(window, SW_HIDE);
+            let again = shows_window(&pid);
+            DestroyWindow(window)?;
+            (hidden, shown, again)
+        };
+        assert!(!hidden && shown && !hidden_again);
+        Ok(())
+    }
 
     #[test]
     fn names_programs() {
