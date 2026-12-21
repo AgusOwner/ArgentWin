@@ -63,7 +63,7 @@ fn in_zone(hwnd: isize, at: &POINTL) -> bool {
 #[implement(IDropTarget)]
 struct Target {
     hwnd: isize,
-    /// What is being dragged holds files.
+    /// What is being dragged is something the shelf keeps.
     files: Cell<bool>,
     over: Cell<bool>,
 }
@@ -118,7 +118,10 @@ impl IDropTarget_Impl for Target_Impl {
         at: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> Result<()> {
-        self.files.set(data.as_ref().is_some_and(holds_files));
+        self.files.set(
+            data.as_ref()
+                .is_some_and(|data| holds_files(data) || crate::draft::holds_any(data)),
+        );
         let over = self.answer(at, effect);
         self.tell(over);
         Ok(())
@@ -150,11 +153,9 @@ impl IDropTarget_Impl for Target_Impl {
         if self.answer(at, effect)
             && let Some(data) = data.as_ref()
         {
-            // A temporary file may go as soon as this returns: its copy is
-            // made now.
-            let paths: Vec<PathBuf> = files(data).into_iter().map(crate::shelf::settle).collect();
-            if !paths.is_empty() {
-                events::push(Event::FilesDropped(paths));
+            let taken = crate::draft::take(data);
+            if !taken.is_empty() {
+                events::push(Event::FilesDropped(taken));
                 self.wake();
             }
         }
@@ -179,7 +180,7 @@ fn holds_files(data: &IDataObject) -> bool {
 }
 
 /// The paths in a data object.
-fn files(data: &IDataObject) -> Vec<PathBuf> {
+pub fn files(data: &IDataObject) -> Vec<PathBuf> {
     // SAFETY: The medium is an HDROP, as asked for, released below.
     unsafe {
         let Ok(mut medium) = data.GetData(&hdrop_format()) else {
@@ -350,7 +351,10 @@ mod tests {
             seen,
             [
                 Event::FilesOver(true),
-                Event::FilesDropped(vec![path]),
+                Event::FilesDropped(crate::draft::Taken {
+                    files: vec![path],
+                    picture: None
+                }),
                 Event::FilesOver(false)
             ]
         );

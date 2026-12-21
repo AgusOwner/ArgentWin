@@ -18,7 +18,7 @@ use norbanner_core::{
 use norbanner_theme::{Color, Palette};
 use windows::{
     Win32::{
-        Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{COLORREF, HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Gdi::HMONITOR,
         System::LibraryLoader::GetModuleHandleW,
         UI::{
@@ -30,7 +30,7 @@ use windows::{
                 CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow,
                 GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, LoadCursorW,
                 MA_NOACTIVATE, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
-                SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+                SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPos, ShowWindow,
                 WA_INACTIVE, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDOWN,
                 WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
                 WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
@@ -65,6 +65,18 @@ use crate::{
 pub(crate) const CLASS: windows::core::PCWSTR = w!("NorbannerShellSurface");
 /// Not in `WindowsAndMessaging` (it lives with the common controls).
 const WM_MOUSELEAVE: u32 = 0x02A3;
+
+/// Tells Windows that a window covering its whole monitor is not a
+/// full-screen app. Otherwise it reports one (SHQueryUserNotificationState)
+/// for as long as the shell runs, and wallpaper programs such as Wallpaper
+/// Engine pause themselves for that. Set it before the window is shown.
+fn not_a_full_screen_app(hwnd: HWND) {
+    // SAFETY: Sets a property on our own window; Windows drops it with the
+    // window.
+    if let Err(e) = unsafe { SetPropW(hwnd, w!("NonRudeHWND"), Some(HANDLE(1 as _))) } {
+        eprintln!("norbanner: the shell may count as a full-screen app: {e}");
+    }
+}
 
 fn lo(lparam: LPARAM) -> i32 {
     i32::from((lparam.0 & 0xffff) as u16 as i16)
@@ -435,15 +447,7 @@ impl Screen {
     }
 
     pub fn new(gpu: &Gpu, monitor: isize, rect: RECT, scale: f32) -> Result<Self> {
-        // One pixel short on the right edge of the primary monitor only
-        // (the one at the virtual screen's origin). A window covering it
-        // exactly makes Windows report a full-screen app
-        // (SHQueryUserNotificationState), and wallpaper programs such as
-        // Wallpaper Engine pause themselves for that; measured, only the
-        // primary monitor decides it. `rect` itself stays the monitor's for
-        // everything that maps coordinates or reserves space.
-        let primary = rect.left == 0 && rect.top == 0;
-        let width = rect.right - rect.left - i32::from(primary);
+        let width = rect.right - rect.left;
         let height = rect.bottom - rect.top;
         // SAFETY: Creates a top-level popup of our registered class; the
         // handle is destroyed in Drop.
@@ -471,6 +475,7 @@ impl Screen {
             // Layered (needed for click-through) at full opacity: what
             // shows is the composition swap chain's own alpha.
             SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA)?;
+            not_a_full_screen_app(hwnd);
             hwnd
         };
         let surface = gpu.surface(hwnd, width as u32, height as u32)?;
@@ -1811,6 +1816,32 @@ mod preview;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_shell_window_is_not_a_full_screen_app() -> Result<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{GetPropW, WINDOW_EX_STYLE};
+        // SAFETY: A window of our own, never shown and destroyed here.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("Static"),
+                w!("NorbannerTest"),
+                WS_POPUP,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                None,
+                None,
+            )?;
+            not_a_full_screen_app(hwnd);
+            assert!(!GetPropW(hwnd, w!("NonRudeHWND")).0.is_null());
+            DestroyWindow(hwnd)?;
+        }
+        Ok(())
+    }
 
     #[test]
     fn a_bubble_hugs_the_edges_of_its_axis() {

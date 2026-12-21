@@ -207,6 +207,19 @@ fn command(name: &str, desc: &str, glyph: char, kind: Kind) -> Item {
 }
 
 impl LauncherState {
+    /// The app a click on the launcher would open: in the search results or
+    /// anywhere in the home view.
+    pub fn app_of(&self, action: &Action) -> Option<String> {
+        match action {
+            Action::LauncherApp(id) => Some(id.clone()),
+            Action::LauncherRun(index) => match &self.items.get(*index)?.kind {
+                Kind::App(id) => Some(id.clone()),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     pub fn set_status(&mut self, status: Status) {
         self.status = Some((status, Instant::now()));
     }
@@ -1798,6 +1811,25 @@ mod tests {
             fit: Cell::new(5),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn apps_can_be_dragged_with_or_without_a_search() {
+        let launcher = LauncherState {
+            items: vec![
+                command("a", "", 'a', Kind::App("one".into())),
+                command("b", "", 'b', Kind::Run(Action::OpenSettings)),
+            ],
+            ..Default::default()
+        };
+        let app = |action: Action| launcher.app_of(&action);
+        assert_eq!(
+            app(Action::LauncherApp("two".into())).as_deref(),
+            Some("two")
+        );
+        assert_eq!(app(Action::LauncherRun(0)).as_deref(), Some("one"));
+        assert_eq!(app(Action::LauncherRun(1)), None);
+        assert_eq!(app(Action::LauncherRun(9)), None);
     }
 
     #[test]

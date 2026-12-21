@@ -32,6 +32,7 @@ fn preview() -> Result<()> {
     register_class()?;
     let gpu = Gpu::new()?;
     let (mut config, _) = norbanner_config::load_or_default(&norbanner_config::default_path());
+    crate::strings::set_language(config.general.language);
     config.appearance.neon_frame = false;
     let saved = config.clone();
     let wall = wallpaper::full(&folder.join("wall.png"), 4096);
@@ -125,6 +126,7 @@ fn preview() -> Result<()> {
             // As the settings have the frame and the bar.
             "own-bar",
             "own-dashboard",
+            "own-dashboard-empty",
             "own-launcher",
             "own-launcher-live",
             "own-dashboard-live",
@@ -242,7 +244,14 @@ fn preview() -> Result<()> {
             state.app_numbers = view == "own-numbers";
             state.engine = view.contains("live");
             let now = Instant::now();
-            match own.unwrap_or(view).trim_end_matches("-live") {
+            let kept = view
+                .ends_with("-empty")
+                .then(|| std::mem::take(&mut state.shelf.items));
+            match own
+                .unwrap_or(view)
+                .trim_end_matches("-live")
+                .trim_end_matches("-empty")
+            {
                 "dashboard" => screen.dashboard.set(true, 0.0, now),
                 "launcher" | "commands" | "gallery" | "beside" => {
                     screen.launcher.set(true, 0.0, now)
@@ -267,6 +276,9 @@ fn preview() -> Result<()> {
                     Instant::now() + Duration::from_secs(5),
                 )?;
                 std::thread::sleep(Duration::from_millis(60));
+            }
+            if let Some(items) = kept {
+                state.shelf.items = items;
             }
             let image = screen.surface.pixels(&gpu)?;
             let name = format!("{view}-{}.bgra", if dark { "dark" } else { "light" });

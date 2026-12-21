@@ -1,5 +1,6 @@
 //! The shelf along the dashboard's foot: files let go on it wait there, and
-//! are dragged from it to a folder or another app (see `crate::shelf`).
+//! are dragged from it to a folder or another app (see `crate::shelf`). What
+//! was copied can be pasted there too.
 
 use crate::{
     actions::Action, icons, render::paint::TextStyle, state::image_key, strings::word, ui::Ui,
@@ -31,6 +32,9 @@ pub fn draw(ui: &mut Ui, rect: Rect) {
         } else {
             ("shelf_empty", pal.on_surface_variant)
         };
+        if !shelf.receiving {
+            ui.button(rect, radius, pal.on_surface, Action::ShelfPaste);
+        }
         let style = TextStyle::new(t.font.small).weight(500.0);
         let icon = t.icon.medium;
         let gap = t.spacing.small;
@@ -68,8 +72,18 @@ pub fn draw(ui: &mut Ui, rect: Rect) {
         pal.on_surface_variant,
         Action::ShelfClear,
     );
+    let paste = Rect::new(bin.x - d, bin.y, d, d);
+    ui.icon_button(
+        paste,
+        icons::CONTENT_PASTE,
+        t.icon.small,
+        0.0,
+        None,
+        pal.on_surface_variant,
+        Action::ShelfPaste,
+    );
     let gap = t.spacing.small;
-    let room = bin.x - gap - area.x;
+    let room = paste.x - gap - area.x;
     let width = area.h * 1.3;
     let fit = (((room + gap) / (width + gap)).floor() as usize).max(1);
     let first = shelf.first.min(shelf.items.len().saturating_sub(fit));
