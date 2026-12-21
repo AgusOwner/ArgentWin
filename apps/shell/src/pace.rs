@@ -1,6 +1,7 @@
 //! Keeps the shell's own use of the computer in check: past half of one
-//! processor core, or half of the graphics card, what moves on the desktop
-//! and the bar takes fewer frames until it is back under.
+//! processor core drawing, or half of the graphics card, what moves on the
+//! desktop and the bar takes fewer frames until it is back under. Work in
+//! the background gives way to everything else instead.
 
 use std::{
     mem::size_of,
@@ -10,14 +11,18 @@ use std::{
 
 use windows::{
     Win32::{
-        Foundation::FILETIME,
+        Foundation::{CloseHandle, FILETIME, HANDLE},
         System::{
             Performance::{
                 PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
                 PdhAddEnglishCounterW, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
                 PdhOpenQueryW,
             },
-            Threading::{GetCurrentProcess, GetCurrentProcessId, GetProcessTimes},
+            Threading::{
+                GetCurrentProcessId, GetCurrentThread, GetCurrentThreadId, GetThreadTimes,
+                OpenThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+                THREAD_QUERY_LIMITED_INFORMATION,
+            },
         },
     },
     core::HSTRING,
@@ -38,15 +43,27 @@ pub fn frame(ms: u32) -> u32 {
     ms * SLOW.load(Ordering::Relaxed) / 100
 }
 
-/// Watches from a thread of its own for as long as the shell runs.
+/// Makes the calling thread give way to the interface and to other programs:
+/// for long work nobody is waiting on.
+pub fn in_background() {
+    // SAFETY: Changes only the calling thread.
+    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
+}
+
+/// Watches the calling thread, the one that draws, from a thread of its own
+/// for as long as the shell runs. Only drawing counts: fewer frames would
+/// not make the rest (listing the apps, reading icons) any lighter.
 pub fn watch() {
-    let _ = std::thread::Builder::new().name("pace".into()).spawn(|| {
+    let Some(drawing) = Drawing::this_thread() else {
+        return;
+    };
+    let _ = std::thread::Builder::new().name("pace".into()).spawn(move || {
         let mut gpu = Gpu::open();
-        let (mut used, mut at) = (cpu_time(), Instant::now());
+        let (mut used, mut at) = (drawing.cpu_time(), Instant::now());
         let mut load = 0.0;
         loop {
             std::thread::sleep(EVERY);
-            let (now_used, now) = (cpu_time(), Instant::now());
+            let (now_used, now) = (drawing.cpu_time(), Instant::now());
             let cpu =
                 now_used.saturating_sub(used).as_secs_f32() / now.duration_since(at).as_secs_f32();
             (used, at) = (now_used, now);
@@ -58,7 +75,7 @@ pub fn watch() {
             if next != slow {
                 SLOW.store(next, Ordering::Relaxed);
                 norbanner_shell::log::line(&format!(
-                    "pace: {:.0}% of a core, {:.0}% of the graphics card; frames last {next}%",
+                    "pace: drawing takes {:.0}% of a core, {:.0}% of the graphics card; frames last {next}%",
                     cpu * 100.0,
                     gpu * 100.0
                 ));
@@ -85,8 +102,10 @@ fn next(slow: u32, load: f32) -> u32 {
     }
 }
 
-/// The processor time this process has used.
+/// The processor time this whole process has used, for measuring.
+#[cfg(test)]
 pub fn cpu_time() -> Duration {
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
     let [mut made, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
     // SAFETY: Out-pointers are valid locals; the handle is our own.
     let read = unsafe {
@@ -103,6 +122,45 @@ pub fn cpu_time() -> Duration {
     }
     let ticks = |t: FILETIME| u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime);
     Duration::from_nanos((ticks(kernel) + ticks(user)) * 100)
+}
+
+/// The thread that draws, to ask how much processor it has used.
+struct Drawing(HANDLE);
+
+// SAFETY: A thread handle can be used from any thread.
+unsafe impl Send for Drawing {}
+
+impl Drop for Drawing {
+    fn drop(&mut self) {
+        // SAFETY: Our own handle, closed once.
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+
+impl Drawing {
+    fn this_thread() -> Option<Self> {
+        // SAFETY: Opens the calling thread, only to read its times.
+        unsafe {
+            OpenThread(
+                THREAD_QUERY_LIMITED_INFORMATION,
+                false,
+                GetCurrentThreadId(),
+            )
+        }
+        .ok()
+        .map(Self)
+    }
+
+    fn cpu_time(&self) -> Duration {
+        let [mut made, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
+        // SAFETY: Out-pointers are valid locals; the handle is open.
+        let read = unsafe { GetThreadTimes(self.0, &mut made, &mut ended, &mut kernel, &mut user) };
+        if read.is_err() {
+            return Duration::ZERO;
+        }
+        let ticks = |t: FILETIME| u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime);
+        Duration::from_nanos((ticks(kernel) + ticks(user)) * 100)
+    }
 }
 
 /// Windows' count of how busy this process keeps the graphics card.
@@ -213,12 +271,24 @@ mod tests {
 
     #[test]
     fn it_can_look() {
+        let drawing = Drawing::this_thread();
+        // Another thread's work is not this one's.
+        let other = std::thread::spawn(|| {
+            let began = Instant::now();
+            while began.elapsed() < Duration::from_millis(60) {
+                std::hint::spin_loop();
+            }
+        });
+        assert!(other.join().is_ok());
+        let before = drawing.as_ref().map(Drawing::cpu_time);
+        assert!(before.is_some_and(|used| used < Duration::from_millis(45)));
         let began = Instant::now();
         let mut spin = 0_u64;
         while began.elapsed() < Duration::from_millis(60) {
             spin = std::hint::black_box(spin.wrapping_add(1));
         }
-        assert!(cpu_time() > Duration::from_millis(30));
+        let after = drawing.as_ref().map(Drawing::cpu_time);
+        assert!(after.is_some_and(|used| used > Duration::from_millis(30)));
         if let Some(mut gpu) = Gpu::open() {
             let began = Instant::now();
             assert!((0.0..=2.0).contains(&gpu.load()));

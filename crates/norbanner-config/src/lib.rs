@@ -158,6 +158,12 @@ section!(
         source: SchemeSource = SchemeSource::Wallpaper,
         /// `#rrggbb`, used when `source` is `custom`.
         source_color: String = "#9ccbfb".into(),
+        /// More `#rrggbb` colours for the `custom` source; empty ones come
+        /// from `source_color`.
+        custom_secondary: String = String::new(),
+        custom_tertiary: String = String::new(),
+        custom_surface: String = String::new(),
+        custom_text: String = String::new(),
         mode: Mode = Mode::Dark,
         /// Material scheme variant: tonalSpot, vibrant, expressive, neutral,
         /// monochrome, fidelity, content, rainbow, fruitSalad.
