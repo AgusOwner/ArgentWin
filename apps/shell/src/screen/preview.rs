@@ -135,6 +135,8 @@ fn preview() -> Result<()> {
             "own-centre",
             // Two monitors, with more apps than fit.
             "own-more",
+            "own-many-more",
+            "own-update-more",
             "bottom-more",
             "own-windows",
             "side-more",
@@ -222,6 +224,14 @@ fn preview() -> Result<()> {
                 config.bar.workspaces.max_window_icons = 2;
                 screen.bar_state.folder_open = Some(bar::MORE);
                 screen.folder.set(true, 0.0, Instant::now());
+            }
+            if view == "own-many-more" {
+                let list = &mut state.desktop_apps[0];
+                let ids: Vec<String> = state.apps.iter().take(24).map(|a| a.id.clone()).collect();
+                list.extend(ids.iter().map(|id| app(id, &[40])));
+            }
+            if view == "own-update-more" {
+                screen.update.set(true, 0.0, Instant::now());
             }
             if view == "own-windows" {
                 let app = app(r"C:\Windows\notepad.exe", &[20, 21]);

@@ -166,8 +166,19 @@ impl Fit {
 }
 
 /// The two accent colours every gradient runs between.
+/// The bar's two accents, for its gradients: the main colour and the
+/// tertiary, each as it is whenever it stands out on the bar. A tertiary that
+/// does not (a dark grey on a black bar) gives way to a lighter main colour,
+/// so a gradient never fades into the bar.
 fn accents(ui: &Ui) -> (Color, Color) {
-    (ui.pal.primary, ui.pal.tertiary)
+    let ground = ui.pal.surface;
+    let a = ui.pal.primary.legible_large_on(ground);
+    let b = if ui.pal.tertiary.stands_out_on(ground) {
+        ui.pal.tertiary
+    } else {
+        a.towards_ink_of(ground, 0.4)
+    };
+    (a, b)
 }
 
 /// The bar's long axis: vertical on the left and right edges, horizontal on
@@ -609,7 +620,7 @@ fn visible_desktops(apps: &Apps) -> Vec<usize> {
 }
 
 /// Side of one app tile in a workspace.
-fn app_cell(t: &crate::tokens::Tokens) -> f32 {
+pub(super) fn app_cell(t: &crate::tokens::Tokens) -> f32 {
     (t.bar_inner * 0.72).round()
 }
 
@@ -1050,8 +1061,9 @@ const DESKTOP_LABEL: &str = "Norbanner";
 fn active_window(ui: &mut Ui, rect: Rect, along: Along) {
     let active = ui.state.active.clone();
     let t = *ui.t;
-    let (a, b) = accents(ui);
-    // Just the app's name, reading along the bar in the accent gradient.
+    // Just the app's name, reading along the bar in the main colour: plain,
+    // so every letter reads (a gradient faded its end into the bar).
+    let (a, _) = accents(ui);
     let label = active_label(ui);
     let style = TextStyle::new(t.font.normal).weight(600.0);
     let (text_w, _) = ui.p.measure(&label, style);
@@ -1074,7 +1086,7 @@ fn active_window(ui: &mut Ui, rect: Rect, along: Along) {
             let cy = rect.center().1;
             let text_rect = Rect::new(cx - shown / 2.0, cy - line / 2.0, shown, line);
             ui.p.rotated(90.0, cx, cy, |p| {
-                p.text_gradient(&label, text_rect, style, a, b);
+                p.text(&label, text_rect, style, a);
             });
         }
         Along::Horizontal => {
@@ -1087,7 +1099,7 @@ fn active_window(ui: &mut Ui, rect: Rect, along: Along) {
             }
             let cx = rect.center().0;
             let text_rect = Rect::new(cx - shown / 2.0, cy - line / 2.0, shown, line);
-            ui.p.text_gradient(&label, text_rect, style, a, b);
+            ui.p.text(&label, text_rect, style, a);
         }
     }
 }
@@ -1127,6 +1139,9 @@ fn clock_height(ui: &Ui, fit: Fit) -> f32 {
     h
 }
 
+/// The weight of the bar clock's digits, hours and minutes alike.
+const CLOCK_WEIGHT: f32 = 650.0;
+
 enum ClockPiece {
     Text {
         text: String,
@@ -1134,18 +1149,13 @@ enum ClockPiece {
         line: f32,
         colour: Color,
     },
-    Gradient {
-        text: String,
-        style: TextStyle,
-        line: f32,
-    },
     Dots,
 }
 
 fn clock_pieces(ui: &Ui, weekday: bool, along: Along) -> Vec<ClockPiece> {
     let t = ui.t;
     let pal = ui.pal;
-    let (_, b) = accents(ui);
+    let (hour_colour, _) = accents(ui);
     let c = &ui.config.bar.clock;
     let clock = ui.state.clock;
     let mut pieces = Vec::new();
@@ -1157,7 +1167,7 @@ fn clock_pieces(ui: &Ui, weekday: bool, along: Along) -> Vec<ClockPiece> {
             text: day.chars().take(3).collect(),
             style: TextStyle::new(t.font.small * 0.85).weight(700.0).center(),
             line: t.font.small * 1.25,
-            colour: b,
+            colour: hour_colour,
         });
     }
     if c.show_date {
@@ -1170,15 +1180,16 @@ fn clock_pieces(ui: &Ui, weekday: bool, along: Along) -> Vec<ClockPiece> {
     }
     let twelve = ui.config.services.use_twelve_hour_clock;
     let size = t.font.large * 1.0;
-    pieces.push(ClockPiece::Gradient {
+    pieces.push(ClockPiece::Text {
         text: clock.hour_text(twelve),
-        style: TextStyle::new(size).weight(800.0).center(),
+        style: TextStyle::new(size).weight(CLOCK_WEIGHT).center(),
         line: digit_line(t),
+        colour: hour_colour,
     });
     pieces.push(ClockPiece::Dots);
     pieces.push(ClockPiece::Text {
         text: format!("{:02}", clock.minute),
-        style: TextStyle::new(size).weight(300.0).center(),
+        style: TextStyle::new(size).weight(CLOCK_WEIGHT).center(),
         line: digit_line(t),
         colour: pal.on_surface,
     });
@@ -1197,8 +1208,7 @@ fn clock_piece_length(ui: &mut Ui, piece: &ClockPiece, along: Along) -> f32 {
     let (text, style, line) = match piece {
         ClockPiece::Text {
             text, style, line, ..
-        }
-        | ClockPiece::Gradient { text, style, line } => (text, *style, *line),
+        } => (text, *style, *line),
         ClockPiece::Dots => return ui.t.spacing.extra_small,
     };
     let (tw, _) = ui.p.measure(text, style);
@@ -1220,7 +1230,8 @@ fn clock_length(ui: &mut Ui) -> f32 {
 fn clock(ui: &mut Ui, rect: Rect, fit: Fit, along: Along) {
     let t = *ui.t;
     let pal = *ui.pal;
-    let (a, b) = accents(ui);
+    let (hour_colour, _) = accents(ui);
+    let minute_colour = pal.on_surface;
     ui.button(
         rect,
         t.rounding.large,
@@ -1248,19 +1259,16 @@ fn clock(ui: &mut Ui, rect: Rect, fit: Fit, along: Along) {
                 colour,
                 ..
             } => ui.p.text(&text, slot, style, colour),
-            ClockPiece::Gradient { text, style, .. } => {
-                ui.p.text_gradient(&text, slot, style, a, b);
-            }
             ClockPiece::Dots => match along {
                 Along::Vertical => {
                     let dot_y = slot.y + slot.h / 2.0;
-                    ui.p.circle(cx - 4.0, dot_y, 1.8, a);
-                    ui.p.circle(cx + 4.0, dot_y, 1.8, b);
+                    ui.p.circle(cx - 4.0, dot_y, 1.8, hour_colour);
+                    ui.p.circle(cx + 4.0, dot_y, 1.8, minute_colour);
                 }
                 Along::Horizontal => {
                     let dot_x = slot.x + slot.w / 2.0;
-                    ui.p.circle(dot_x, cy - 4.0, 1.8, a);
-                    ui.p.circle(dot_x, cy + 4.0, 1.8, b);
+                    ui.p.circle(dot_x, cy - 4.0, 1.8, hour_colour);
+                    ui.p.circle(dot_x, cy + 4.0, 1.8, minute_colour);
                 }
             },
         }
