@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **The dashboard always shows everything**: the Dashboard sections switches are gone. The top panel has a single page that already holds the profile, date, calendar, performance, weather and media, so all of it shows again, also for anyone who had turned a section off.
+
+### Español
+
+- **El panel siempre muestra todo**: se quitan los interruptores de Secciones del panel. El panel de arriba tiene una sola página que ya contiene el perfil, la fecha, el calendario, el rendimiento, el tiempo y la multimedia, así que todo vuelve a verse, también para quien había apagado alguna sección.
+
 ## [0.2.20]
 
 ### English

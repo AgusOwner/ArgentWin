@@ -938,25 +938,6 @@ export function App() {
           <Toggle label={t.dashboard} checked={config.dashboard.enabled}
             onChange={(enabled) => change({ dashboard: { enabled } })} />
         </Row>
-        <SubRow open={config.dashboard.enabled} label={t.dashboardSections} stacked>
-          <div className="dashboard-sections">
-            {([
-              ["dashboard", t.dashboard], ["media", t.dashboardMedia], ["performance", t.dashboardPerformance],
-              ["weather", t.dashboardWeather],
-            ] as const).map(([id, label], _, sections) => {
-              const enabledSections = config.dashboard.sections ?? ["dashboard", "media", "performance", "weather", "workspaces"];
-              const enabled = enabledSections.includes(id);
-              const shown = sections.filter(([section]) => enabledSections.includes(section)).length;
-              return <Row key={id} label={label}>
-                <Toggle label={label} checked={enabled}
-                  disabled={enabled && shown <= 1}
-                  onChange={(next) => change({ dashboard: { sections: next
-                    ? [...enabledSections, id]
-                    : enabledSections.filter((section) => section !== id) } })} />
-              </Row>;
-            })}
-          </div>
-        </SubRow>
         <SubRow open={config.dashboard.enabled} label={t.showOnHover}>
           <Toggle label={t.showOnHover} checked={config.dashboard.showOnHover}
             onChange={(showOnHover) => change({ dashboard: { showOnHover } })} />

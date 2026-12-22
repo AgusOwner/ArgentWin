@@ -287,10 +287,6 @@ page::before {
 .row-sub[data-open="true"] { grid-template-rows: 1fr; }
 .row-sub-clip { overflow: hidden; }
 .row-sub .row { padding-left: 36px; }
-.dashboard-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 0 18px; }
-.dashboard-sections .row { min-width: 0; padding: 10px 4px; border-top: 0; }
-.dashboard-sections .row-control { margin-left: auto; }
-.dashboard-sections .row-label { overflow-wrap: anywhere; }
 .card-note { margin: 0; padding: 2px 4px 0; font-size: 12px; line-height: 1.45; color: var(--m3-on-surface-variant); }
 /* A search result's destination glows briefly when it is reached. */
 @keyframes search-target {
