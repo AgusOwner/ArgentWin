@@ -361,6 +361,34 @@ def handle_forums():
 
 # ---------------------------------------------------------------- GitHub channel
 
+def translate_item(reply_to, is_pr, number):
+    """🌐 on a card: the whole issue or pull request, from GitHub, in Spanish."""
+    item = github('GET', f'/pulls/{number}' if is_pr else f'/issues/{number}')
+    name = f'{"PR" if is_pr else "Issue"} #{number}'
+    text = f'# {item["title"]}\n\n{clean(item.get("body") or "")}'
+    if language(text) == 'es':
+        say(GITHUB_CHANNEL, f'🌐 El {name} ya está escrito en español.', reply_to)
+        return True
+    if len(text) > 3500:  # the free translator allows a limited amount a day
+        text = text[:3500].rsplit('\n', 1)[0] + '\n…'
+        cut = f'\n-# Traduje el principio; el resto está en {item["html_url"]}'
+    else:
+        cut = ''
+    result = translate(text, 'es')
+    if result is None:
+        return False
+    chunks, cur = [], f'🌐 **Traducción del {name}** · 🇪🇸 Español\n'
+    for para in (result + cut).split('\n'):
+        if len(cur) + len(para) > 1900:
+            chunks.append(cur)
+            cur = ''
+        cur += para[:1900] + '\n'
+    chunks.append(cur)
+    for i, chunk in enumerate(chunks[:5]):
+        say(GITHUB_CHANNEL, chunk, reply_to if i == 0 else None)
+    return True
+
+
 CARD_URL = re.compile(rf'https://github\.com/{re.escape(REPO)}/(issues|pull)/(\d+)')
 
 
@@ -373,11 +401,17 @@ def handle_github_channel():
         if not todo:
             continue
         if GLOBE in todo:
-            e = (msg.get('embeds') or [{}])[0]
-            text = '\n\n'.join(x for x in [e.get('title', ''), e.get('description', ''), msg.get('content', '')] if x)
-            if text and reply_translation(GITHUB_CHANNEL, msg['id'], text, 'es') is not False:
-                mark(GITHUB_CHANNEL, msg['id'], GLOBE)
-        if not url:
+            if url:
+                kind, number = CARD_URL.match(url).groups()
+                if translate_item(msg['id'], kind == 'pull', number):
+                    mark(GITHUB_CHANNEL, msg['id'], GLOBE)
+            else:
+                e = (msg.get('embeds') or [{}])[0]
+                text = '\n\n'.join(x for x in [e.get('title', ''), e.get('description', ''), msg.get('content', '')] if x)
+                if text and reply_translation(GITHUB_CHANNEL, msg['id'], text, 'es') is not False:
+                    mark(GITHUB_CHANNEL, msg['id'], GLOBE)
+        todo -= {GLOBE}
+        if not url or not todo:
             continue
         kind, number = CARD_URL.match(url).groups()
         is_pr = kind == 'pull'
@@ -389,7 +423,7 @@ def handle_github_channel():
         name = f'{"PR" if is_pr else "Issue"} #{number}'
         if item.get('state') != 'open':
             say(GITHUB_CHANNEL, f'ℹ️ {name} ya no está abierto en GitHub: no hice nada.', msg['id'])
-            for e in todo - {GLOBE}:
+            for e in todo:
                 mark(GITHUB_CHANNEL, msg['id'], e)
             continue
         if EYES in todo:
