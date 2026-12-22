@@ -19,6 +19,8 @@ argentwin-shell.workspace = true
 argentwin-theme.workspace = true
 serde.workspace = true
 serde_json = "1"
+getrandom = "0.3"
+sha2 = "0.10"
 windows-core.workspace = true
 windows-future = "0.3"
 windows-numerics.workspace = true
@@ -62,6 +64,7 @@ windows = { workspace = true, features = [
     "Win32_System_SystemInformation",
     "Win32_System_SystemServices",
     "Win32_System_Performance",
+    "Win32_System_Registry",
     "Win32_System_ProcessStatus",
     "Win32_System_Threading",
     "Win32_System_WinRT",

@@ -34,6 +34,7 @@ mod guard;
 mod hotkeys;
 mod icons;
 mod layout;
+mod license;
 mod live_wallpaper;
 mod lyrics;
 mod media;
@@ -210,6 +211,13 @@ fn run(recovered: Option<u32>) -> Result<()> {
         // Already running: a second launch opens the launcher, like a dock
         // click would.
         shell_link::send("drawers toggle launcher");
+        return Ok(());
+    }
+    if !license::require() {
+        // A shell restarted by the watchdog may have left the taskbar hidden.
+        workarea::restore_all();
+        taskbar::give_back();
+        desktop::hide_windows_icons(false);
         return Ok(());
     }
     let guard = guard::spawn(recovered.unwrap_or(0))
