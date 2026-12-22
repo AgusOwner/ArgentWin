@@ -222,8 +222,12 @@ enum Work {
     Wallpaper(u64, norbanner_shell::icons::IconImage),
     /// The subject of the wallpaper with that number, if it has one.
     Subject(u32, Option<norbanner_shell::subject::Subject>),
-    /// Claude Code's tokens, for the Claude widget.
-    Claude(norbanner_shell::claude_usage::Usage),
+    /// Claude Code's tokens and plan quota, for the Claude widget; a quota
+    /// that could not be read keeps the last one.
+    Claude(
+        norbanner_shell::claude_usage::Usage,
+        std::io::Result<Option<norbanner_config::quota::Quota>>,
+    ),
     /// A picture of a file on the dashboard's shelf.
     ShelfThumb(PathBuf, Option<IconImage>),
     /// A picture for the shelf was fetched from its link.
@@ -1267,6 +1271,8 @@ pub struct App {
     wifi_scanned: Option<Instant>,
     /// The weather error most recently written to the shell log.
     weather_error_logged: Option<String>,
+    /// The Claude quota error most recently written to the shell log.
+    claude_quota_error_logged: Option<String>,
     /// When the Bluetooth panel last looked.
     bluetooth_looked: Option<Instant>,
     pub quit: bool,
@@ -1455,6 +1461,7 @@ impl App {
             after_overlay: None,
             wifi_scanned: None,
             weather_error_logged: None,
+            claude_quota_error_logged: None,
             bluetooth_looked: None,
             quit: false,
             gpu_lost: false,
@@ -4390,6 +4397,16 @@ impl App {
             .any(|e| e.enabled && e.id == "weather")
     }
 
+    /// Whether the bar shows Claude Code's plan quota, so it is kept up to
+    /// date without a desktop widget.
+    fn bar_shows_claude(&self) -> bool {
+        self.config
+            .bar
+            .entries
+            .iter()
+            .any(|e| e.enabled && e.id == "claudeQuota")
+    }
+
     /// Settings found a newer version (and the user installs by hand): it
     /// is remembered as pending, and its bubble comes out unless the user
     /// put it off a moment ago.
@@ -6496,10 +6513,31 @@ impl App {
                     }
                 }
                 Work::WallpaperSet(path, ok) => self.wallpaper_set(&path, ok),
-                Work::Claude(usage) => {
-                    if self.state.claude.as_ref() != Some(&usage) {
+                Work::Claude(usage, quota) => {
+                    let quota = match quota {
+                        Ok(quota) => {
+                            self.claude_quota_error_logged = None;
+                            quota
+                        }
+                        Err(error) => {
+                            let error = error.to_string();
+                            if self.claude_quota_error_logged.as_deref() != Some(error.as_str()) {
+                                norbanner_shell::log::line(&format!("claude quota: {error}"));
+                                self.claude_quota_error_logged = Some(error);
+                            }
+                            self.state.claude_quota.clone()
+                        }
+                    };
+                    if self.state.claude.as_ref() != Some(&usage)
+                        || self.state.claude_quota != quota
+                    {
                         self.state.claude = Some(usage);
-                        self.mark_desks_dirty();
+                        self.state.claude_quota = quota;
+                        if self.bar_shows_claude() {
+                            self.mark_all_dirty();
+                        } else {
+                            self.mark_desks_dirty();
+                        }
                     }
                 }
                 Work::Pinned(pin) => {
@@ -6891,6 +6929,11 @@ impl App {
         // Some changes (a slideshow, Spotlight) may not announce themselves.
         if clock.second.is_multiple_of(10) {
             self.wallpaper_changed(false);
+        }
+        if self.bar_shows_claude()
+            && (self.state.claude.is_none() || clock.second.is_multiple_of(30))
+        {
+            self.request_claude();
         }
         let show_seconds = self.config.bar.clock.show_seconds;
         let minute_changed =

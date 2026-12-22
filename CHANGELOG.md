@@ -12,11 +12,15 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - **Widgets placed freely**: turn on *Let widgets overlap* in the desktop's right-click menu and widgets stay where you drop them, touching or on top of each other, instead of moving to the nearest free place. Right-click a widget that overlaps another for *Bring to front* or *Send to back*. A tilted widget keeps its tilt when you move it. Off by default, so nothing changes until you turn it on.
 - **Animated GIF logo in the bar**: an animated GIF logo now moves in the bar too, not only in the Settings preview. It pauses when the bar is hidden or an app is full screen, and a GIF that is too big or too long stays still as before.
+- **Claude Code plan quota in the Claude widget**: the Claude Code widget can also show the use of the 5-hour and weekly windows of your plan, one row per window with a progress bar, the percentage and the time left until it resets. Claude Code feeds it through `norbanner --claude-status` set as its status line; without that data the widget looks as before.
+- **Claude Code plan quota in the bar**: a new optional bar item, named Claude Code in Settings, shows the Claude Code icon with the window and its percentage (for example `7d 27%`), with a thin progress line. It hides when there is no recent quota data.
 
 ### Español
 
 - **Widgets donde quieras**: activa *Permitir superponer widgets* en el menú del clic derecho del escritorio y los widgets se quedan donde los sueltas, juntos o uno encima de otro, en vez de irse al hueco libre más cercano. Con clic derecho en un widget que se monta sobre otro tienes *Traer al frente* y *Enviar atrás*. Un widget inclinado conserva su inclinación al moverlo. Viene apagado, así que nada cambia hasta que lo actives.
 - **Logo en GIF animado en la barra**: un logo en GIF animado ahora se mueve también en la barra, no solo en la vista previa de Ajustes. Se pausa cuando la barra está oculta o hay una app a pantalla completa, y un GIF demasiado grande o demasiado largo sigue quieto, como antes.
+- **La cuota del plan de Claude Code en el widget de Claude**: el widget de Claude Code también puede mostrar el uso de las ventanas de 5 horas y semanal de tu plan, una fila por ventana con su barra de progreso, el porcentaje y el tiempo que falta para que se reinicie. Claude Code se lo da mediante `norbanner --claude-status` puesto como su línea de estado; sin esos datos el widget se ve como antes.
+- **La cuota del plan de Claude Code en la barra**: un nuevo elemento opcional de la barra, llamado Claude Code en Ajustes, muestra el icono de Claude Code con la ventana y su porcentaje (por ejemplo `7d 27%`), con una línea fina de progreso. Se oculta cuando no hay datos recientes de la cuota.
 
 ## [0.2.21]
 

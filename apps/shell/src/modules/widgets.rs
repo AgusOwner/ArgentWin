@@ -3217,7 +3217,8 @@ fn music_wave(ui: &mut Ui, widget: &Widget, card: Rect, r: Rect) {
 // ---- Claude ----------------------------------------------------------------
 
 /// Claude Code's tokens: today in large, the last five hours and the week,
-/// and a bar for each of the last seven days.
+/// and a bar for each of the last seven days; below, a row for each window
+/// of the plan's quota while its snapshot is fresh.
 fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
     use norbanner_shell::claude_usage::short;
     let t = *ui.t;
@@ -3248,6 +3249,16 @@ fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
         );
         return;
     };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs() as i64);
+    let rows = ui
+        .state
+        .claude_quota
+        .as_ref()
+        .map_or_else(Vec::new, |quota| quota.rows(now));
+    let rows_h = claude_quota(ui, &rows, now, main, r);
+    let r = Rect::new(r.x, r.y, r.w, (r.h - rows_h).max(0.0));
     if !usage.found {
         ui.p.text(
             crate::strings::word("no_claude"),
@@ -3377,6 +3388,66 @@ fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
             },
         );
     }
+}
+
+/// A row for each window of the plan's quota at the bottom of `r`: its
+/// name, the percent used, the time to its reset and a thin bar. Returns
+/// the height they take.
+fn claude_quota(
+    ui: &mut Ui,
+    rows: &[(&str, norbanner_config::quota::Window)],
+    now: i64,
+    main: Color,
+    r: Rect,
+) -> f32 {
+    let t = *ui.t;
+    let p = *ui.pal;
+    let style = TextStyle::new(t.font.small);
+    let line_h = t.font.small * 1.5;
+    let rows_h = (t.spacing.extra_small + line_h + 3.0) * rows.len() as f32;
+    let mut y = r.bottom() - rows_h;
+    for &(key, window) in rows {
+        y += t.spacing.extra_small;
+        let label = crate::strings::word(key);
+        let (percent, left) = window.texts(now);
+        let reset = crate::strings::word("resets_in").replace("{}", &left);
+        let (lw, _) = ui.p.measure(label, style);
+        let (pw, _) = ui.p.measure(&percent, style.weight(650.0));
+        let (rw, _) = ui.p.measure(&reset, style);
+        let rw = rw.min(r.w - lw - pw - 24.0).max(0.0);
+        ui.p.text(
+            label,
+            Rect::new(r.x, y, lw, line_h),
+            style,
+            p.on_surface_variant,
+        );
+        ui.p.text(
+            &percent,
+            Rect::new(r.x + lw + 8.0, y, pw, line_h),
+            style.weight(650.0),
+            p.on_surface,
+        );
+        ui.p.text(
+            &reset,
+            Rect::new(r.right() - rw, y, rw, line_h),
+            style,
+            p.on_surface_variant,
+        );
+        let track = Rect::new(r.x, y + line_h, r.w, 3.0);
+        ui.p.rect(track, 1.5, p.on_surface.with_alpha(0.12));
+        ui.p.rect(
+            Rect::new(
+                track.x,
+                track.y,
+                track.w * f32::from(window.used) / 100.0,
+                track.h,
+            ),
+            1.5,
+            main,
+        );
+        y += line_h + 3.0;
+    }
+    rows_h
 }
 
 // ---- calendar ------------------------------------------------------------

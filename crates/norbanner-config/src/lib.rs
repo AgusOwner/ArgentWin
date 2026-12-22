@@ -22,6 +22,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub mod quota;
+
 pub const CURRENT_VERSION: u32 = 4;
 
 #[derive(Debug, Error)]
@@ -324,6 +326,7 @@ section!(
             // Off until switched on: it looks the weather up by the
             // machine's address.
             ("weather", false),
+            ("claudeQuota", false),
             ("clock", true),
             ("statusIcons", true),
             // The user's picture: the control centre comes out of it.
@@ -742,8 +745,8 @@ pub fn widget_min_size(kind: &str, style: &str) -> (f32, f32) {
         ("notes", _) => (190.0, 150.0),
         ("system", "bars") => (250.0, 160.0),
         ("system", _) => (270.0, 130.0),
-        ("claude", "chart") => (270.0, 200.0),
-        ("claude", _) => (270.0, 160.0),
+        ("claude", "chart") => (270.0, 220.0),
+        ("claude", _) => (270.0, 170.0),
         ("visualizer", "circle" | "pulse") => (150.0, 150.0),
         ("visualizer", _) => (160.0, 70.0),
         _ => (120.0, 80.0),
@@ -972,20 +975,22 @@ impl Config {
         self.bar.custom_icon_size = self.bar.custom_icon_size.clamp(20, 100);
         // Lists saved before an item existed lack it: it joins, switched off,
         // before the clock (or last), so Settings offers it.
-        if !self.bar.entries.iter().any(|e| e.id == "weather") {
-            let at = self
-                .bar
-                .entries
-                .iter()
-                .position(|e| e.id == "clock")
-                .unwrap_or(self.bar.entries.len());
-            self.bar.entries.insert(
-                at,
-                Entry {
-                    id: "weather".to_string(),
-                    enabled: false,
-                },
-            );
+        for id in ["weather", "claudeQuota"] {
+            if !self.bar.entries.iter().any(|e| e.id == id) {
+                let at = self
+                    .bar
+                    .entries
+                    .iter()
+                    .position(|e| e.id == "clock")
+                    .unwrap_or(self.bar.entries.len());
+                self.bar.entries.insert(
+                    at,
+                    Entry {
+                        id: id.to_string(),
+                        enabled: false,
+                    },
+                );
+            }
         }
         // The bar's music item, new: before the tray (or the weather, or
         // the clock), on, since it only shows while something plays.
@@ -1064,6 +1069,9 @@ impl Config {
                 if parse_hex(&w.color).is_none() {
                     w.color = "#ffffff".into();
                 }
+            }
+            if w.kind == "claude" && w.style == "limits" {
+                w.style = "summary".into();
             }
         }
         self.dashboard.scale = self.dashboard.scale.clamp(0.7, 1.5);
@@ -1320,6 +1328,25 @@ mod tests {
     }
 
     #[test]
+    fn the_limits_style_becomes_the_claude_summary() -> Result<(), serde_json::Error> {
+        let config: Config = serde_json::from_str(
+            r#"{"desktop":{"widgets":[{"kind":"claude","style":"limits","height":170}],
+                "layouts":{"1x1":[{"kind":"claude","style":"limits"}]},
+                "themes":[{"widgets":[{"kind":"claude","style":"limits"}]}]}}"#,
+        )?;
+        let config = config.sanitized();
+        for w in [
+            &config.desktop.widgets[0],
+            &config.desktop.layouts["1x1"][0],
+            &config.desktop.themes[0].widgets[0],
+        ] {
+            assert_eq!(w.style, "summary");
+        }
+        assert_eq!(config.desktop.widgets[0].height, 170.0);
+        Ok(())
+    }
+
+    #[test]
     fn every_style_is_designed_at_least_at_its_minimum() {
         for (kind, styles) in WIDGET_STYLES {
             for style in *styles {
@@ -1342,7 +1369,7 @@ mod tests {
         assert_eq!(config.bar.scale, 1.0);
         assert_eq!(config.desktop.icon_size, "medium");
         assert_eq!(config.desktop.icon_size_px(), 46);
-        assert_eq!(config.bar.entries.len(), 11);
+        assert_eq!(config.bar.entries.len(), 12);
         Ok(())
     }
 
@@ -1429,14 +1456,34 @@ mod tests {
         )?;
         let mut config = config.sanitized();
         let ids: Vec<&str> = config.bar.entries.iter().map(|e| e.id.as_str()).collect();
-        assert_eq!(ids, ["logo", "music", "weather", "clock", "power"]);
+        assert_eq!(
+            ids,
+            ["logo", "music", "weather", "claudeQuota", "clock", "power"]
+        );
         assert!(config.bar.entries[1].enabled);
         assert!(!config.bar.entries[2].enabled);
         // Once there, it stays where the user put it.
         config.bar.entries.swap(2, 0);
         let config = config.sanitized();
-        assert_eq!(config.bar.entries.len(), 5);
+        assert_eq!(config.bar.entries.len(), 6);
         assert_eq!(config.bar.entries[0].id, "weather");
+        Ok(())
+    }
+
+    #[test]
+    fn old_bar_lists_gain_the_claude_quota_item() -> Result<(), serde_json::Error> {
+        let config: Config = serde_json::from_str(
+            r#"{"bar":{"entries":[{"id":"music"},{"id":"weather"},{"id":"clock"},{"id":"power"}]}}"#,
+        )?;
+        let mut config = config.sanitized();
+        let ids: Vec<&str> = config.bar.entries.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, ["music", "weather", "claudeQuota", "clock", "power"]);
+        assert!(config.bar.entries[1].enabled);
+        assert!(!config.bar.entries[2].enabled);
+        config.bar.entries.swap(2, 0);
+        let config = config.sanitized();
+        assert_eq!(config.bar.entries.len(), 5);
+        assert_eq!(config.bar.entries[0].id, "claudeQuota");
         Ok(())
     }
 
