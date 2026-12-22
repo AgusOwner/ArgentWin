@@ -223,6 +223,7 @@ export const installUpdate = () => invoke<void>("install_update");
 export const openReleaseNotes = (url: string) => invoke<void>("open_release_notes", { url });
 /** Fixed project URL, opened only when the user asks. */
 export const openRepository = () => invoke<void>("open_repository");
+export const openDiscord = () => invoke<void>("open_discord");
 /** Puts the desktop in edit mode (the shell must be running). */
 export const editDesktop = () => invoke<void>("edit_desktop");
 export const claudeStatusCommand = () => invoke<string>("claude_status_command");
