@@ -9,10 +9,7 @@ export interface Plugin {
   version: string; latest: string; path: string;
 }
 
-/** Repositories offered until they are added. */
-const SUGGESTED = [{ id: "NobodyNot543/WinRaptor", name: "WinRaptor" }];
-
-/** Programs from GitHub or the computer, opened from here or the launcher. */
+/** Programs from a repository or the computer, opened from here or the launcher. */
 export function Plugins({ t }: { t: Texts }) {
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [repository, setRepository] = useState("");
@@ -51,15 +48,12 @@ export function Plugins({ t }: { t: Texts }) {
     setRepository("");
   });
 
-  const known = (id: string) => plugins.some((p) => p.id.toLowerCase() === id.toLowerCase());
-  const suggested = SUGGESTED.filter((s) => !known(s.id));
-
   return <>
     <Card id="plugins-add" title={t.pluginsAdd}>
       <div className="plugins-add">
         <p className="google-fonts-hint">{t.pluginsHint}</p>
         <form onSubmit={(event) => { event.preventDefault(); void add(repository); }}>
-          <input className="text-input" value={repository} placeholder="https://github.com/…"
+          <input className="text-input" value={repository} placeholder="https://…"
             aria-label={t.pluginsRepository} spellCheck={false}
             onChange={(event) => setRepository(event.target.value)} />
           <button type="submit" className="tonal-button" disabled={busy !== null || repository.trim() === ""}>
@@ -71,12 +65,6 @@ export function Plugins({ t }: { t: Texts }) {
           </button>
         </form>
         {error ? <p className="google-fonts-error" role="alert">{error}</p> : null}
-        {suggested.map((s) => <div key={s.id} className="plugin">
-          <span className="plugin-mark" aria-hidden="true">{s.name.slice(0, 1)}</span>
-          <span className="plugin-text"><strong>{s.name}</strong><small>{t.pluginsSuggested} · {s.id}</small></span>
-          <button type="button" className="tonal-button" disabled={busy !== null}
-            onClick={() => { void add(s.id); }}>{t.pluginsAddButton}</button>
-        </div>)}
       </div>
     </Card>
     <Card id="plugins-list" title={t.pluginsMine}>
@@ -89,7 +77,7 @@ export function Plugins({ t }: { t: Texts }) {
             <span className="plugin-mark" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
             <span className="plugin-text">
               <strong>{p.name}{p.version ? <em>{p.version}</em> : null}</strong>
-              <small title={p.id}>{p.description || p.id}</small>
+              <small>{p.description}</small>
             </span>
             <span className="plugin-actions">
               {asking === p.id ? <>
@@ -105,8 +93,6 @@ export function Plugins({ t }: { t: Texts }) {
                   onClick={() => { void run(p.id, () => invoke("install_plugin", { id: p.id })); }}>
                   {busy === p.id ? t.pluginsWorking : newer ? `${t.pluginsUpdate} ${p.latest}` : t.pluginsInstall}
                 </button> : null}
-                {p.github ? <button type="button" className="text-button plain"
-                  onClick={() => { void invoke("open_plugin_page", { repository: p.id }); }}>GitHub</button> : null}
                 <button type="button" className="text-button" disabled={busy !== null}
                   onClick={() => setAsking(p.id)}>{t.pluginsRemove}</button>
               </>}
