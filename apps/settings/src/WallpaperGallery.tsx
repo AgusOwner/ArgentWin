@@ -53,7 +53,7 @@ export function WallpaperGallery({ texts, animated, onApplied, onAnimated }: Gal
       if (!alive) return;
       setEngine(running);
       const id = await loadWallpaperSelection().catch(() => null);
-      // Wallpaper Engine owns the wallpaper: Norbanner's last pick is not
+      // Wallpaper Engine owns the wallpaper: ArgentWin's last pick is not
       // what is shown, so it is not marked.
       if (alive && revision.current === current && !running) setSelected(id);
     })();

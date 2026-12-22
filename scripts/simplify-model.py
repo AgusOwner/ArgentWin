@@ -1,4 +1,4 @@
-"""Rewrites the published u2netp.onnx with only what crates/norbanner-shell/src/subject/net.rs runs:
+"""Rewrites the published u2netp.onnx with only what crates/argentwin-shell/src/subject/net.rs runs:
 fixed sizes, one output, bilinear enlarging as transposed convolutions (ONNX opset 8).
 
 Usage: simplify-model.py original.onnx assets/models/u2netp.onnx [picture.png ...]
@@ -46,7 +46,7 @@ for n in reversed(g.node):
 nodes.reverse()
 w=list(used.values())
 g2=H.make_graph(nodes,'u2netp',[H.make_tensor_value_info(g.input[0].name,T.FLOAT,[1,3,320,320])]+[H.make_tensor_value_info(i.name,i.data_type,list(i.dims)) for i in w],[H.make_tensor_value_info(out,T.FLOAT,[1,1,320,320])],w)
-m2=H.make_model(g2,producer_name='norbanner',opset_imports=[H.make_opsetid('',8)]); m2.ir_version=3
+m2=H.make_model(g2,producer_name='argentwin',opset_imports=[H.make_opsetid('',8)]); m2.ir_version=3
 onnx.checker.check_model(m2,full_check=True); onnx.save(m2,dst)
 a=ort.InferenceSession(src,providers=['CPUExecutionProvider']); b=ort.InferenceSession(dst,providers=['CPUExecutionProvider'])
 from PIL import Image; import time

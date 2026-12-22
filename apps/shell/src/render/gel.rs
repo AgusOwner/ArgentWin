@@ -11,8 +11,8 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use norbanner_core::geom::Rect;
-use norbanner_theme::Color;
+use argentwin_core::geom::Rect;
+use argentwin_theme::Color;
 use windows::{
     Win32::Foundation::RECT,
     Win32::Graphics::{
@@ -78,7 +78,7 @@ fn compiled() -> Option<(Vec<u8>, Vec<u8>)> {
     let code = blob::compile(SOURCE, s!("vs"), s!("vs_4_0"))
         .and_then(|vs| Ok((vs, blob::compile(SOURCE, s!("ps"), s!("ps_4_0"))?)));
     code.inspect_err(|error| {
-        norbanner_shell::log::line(&format!("the liquid's shader failed: {error:#}"));
+        argentwin_shell::log::line(&format!("the liquid's shader failed: {error:#}"));
     })
     .ok()
 }
@@ -165,7 +165,7 @@ impl Pipeline {
         &self,
         device: &ID3D11Device,
         ctx: &ID3D11DeviceContext,
-        cover: Option<(u64, &norbanner_shell::icons::IconImage)>,
+        cover: Option<(u64, &argentwin_shell::icons::IconImage)>,
     ) -> Option<ID3D11ShaderResourceView> {
         let mut kept = self.cover.borrow_mut();
         let (key, image) = cover?;
@@ -189,7 +189,7 @@ impl Pipeline {
         rtv: &ID3D11RenderTargetView,
         size: (u32, u32),
         gel: &Gel,
-        cover: Option<(u64, &norbanner_shell::icons::IconImage)>,
+        cover: Option<(u64, &argentwin_shell::icons::IconImage)>,
         place: Place,
         clip: RECT,
         opacity: f32,

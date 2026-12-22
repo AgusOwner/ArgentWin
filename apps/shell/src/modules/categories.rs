@@ -2,7 +2,7 @@
 //! "Category" view does, from their names and ids (Windows keeps the
 //! Store's categories to itself).
 
-use norbanner_core::fuzzy::fold;
+use argentwin_core::fuzzy::fold;
 
 use crate::{icons, strings::text};
 
@@ -396,10 +396,10 @@ impl DeskGroup {
 /// Where a desktop item belongs: the user's choice, or a guess from what
 /// it is, its name and where it leads (Steam and Epic links are games).
 pub fn desk_group(
-    item: &norbanner_shell::desktop_items::DesktopItem,
+    item: &argentwin_shell::desktop_items::DesktopItem,
     chosen: &std::collections::BTreeMap<String, String>,
 ) -> DeskGroup {
-    use norbanner_shell::desktop_items::Kind;
+    use argentwin_shell::desktop_items::Kind;
     if let Some(group) = chosen
         .get(&item.id.to_lowercase())
         .and_then(|key| DeskGroup::from_key(key))

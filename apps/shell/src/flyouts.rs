@@ -1,4 +1,4 @@
-//! Windows' own volume and brightness indicator, hidden while Norbanner's
+//! Windows' own volume and brightness indicator, hidden while ArgentWin's
 //! sliders show the level instead.
 //!
 //! Explorer creates the indicator when a level changes: a small XAML island
@@ -43,7 +43,7 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 /// The indicator made transparent, and whether it was layered before.
 static VANISHED: Mutex<Option<(isize, bool)>> = Mutex::new(None);
 
-/// Whether Windows' indicator is hidden (while Norbanner's sliders are on).
+/// Whether Windows' indicator is hidden (while ArgentWin's sliders are on).
 /// On, an indicator already there is made transparent now; off, it is
 /// given back as it was.
 pub fn set_enabled(enabled: bool) {
@@ -187,7 +187,7 @@ fn is_indicator(hwnd: HWND) -> bool {
         // Explorer's own, not another program's island.
         let (mut pid, mut explorer) = (0u32, 0u32);
         GetWindowThreadProcessId(hwnd, Some(&raw mut pid));
-        let Some(tray) = norbanner_shell::taskbar::explorer_tray() else {
+        let Some(tray) = argentwin_shell::taskbar::explorer_tray() else {
             return false;
         };
         GetWindowThreadProcessId(tray, Some(&raw mut explorer));

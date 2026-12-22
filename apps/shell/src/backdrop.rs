@@ -1,7 +1,7 @@
 //! The frosted backdrop behind the launcher: the wallpaper, small and
 //! heavily blurred, so drawing it stretched under a tint reads as glass.
 
-use norbanner_shell::icons::IconImage;
+use argentwin_shell::icons::IconImage;
 
 /// `image` fitted to `side`×`side` by averaging, to blur it or take its
 /// colours without reading its file again. A smaller one is copied.
@@ -78,7 +78,7 @@ pub fn ambient(image: &IconImage) -> IconImage {
 /// The cover's liveliest colour, from its wash (see `ambient`): its pixels
 /// averaged, the saturated and bright ones counting most, then brightened
 /// so it can glow. `None` for a grey cover.
-pub fn cover_color(wash: &IconImage) -> Option<norbanner_theme::Color> {
+pub fn cover_color(wash: &IconImage) -> Option<argentwin_theme::Color> {
     let mut sum = [0.0f32; 3];
     let mut total = 0.0f32;
     for px in wash.bgra.as_chunks::<4>().0 {
@@ -111,7 +111,7 @@ pub fn cover_color(wash: &IconImage) -> Option<norbanner_theme::Color> {
     }
     // As bright as it goes, keeping its hue.
     let k = 1.0 / most;
-    Some(norbanner_theme::Color::rgba(r * k, g * k, b * k, 1.0))
+    Some(argentwin_theme::Color::rgba(r * k, g * k, b * k, 1.0))
 }
 
 /// Blurs `image` in place with three box passes each way (close to a

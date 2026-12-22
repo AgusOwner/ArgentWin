@@ -11,9 +11,9 @@ use std::{
     time::Instant,
 };
 
-use norbanner_config::{Config, GalleryStyle};
-use norbanner_core::{fuzzy, geom::Rect};
-use norbanner_shell::{
+use argentwin_config::{Config, GalleryStyle};
+use argentwin_core::{fuzzy, geom::Rect};
+use argentwin_shell::{
     icons::IconImage,
     wallpaper::{self, Folder, Media, media},
 };

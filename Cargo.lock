@@ -62,6 +62,84 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
+name = "argentwin"
+version = "0.2.22"
+dependencies = [
+ "anyhow",
+ "argentwin-config",
+ "argentwin-core",
+ "argentwin-shell",
+ "argentwin-theme",
+ "serde",
+ "serde_json",
+ "windows",
+ "windows-core",
+ "windows-future",
+ "windows-numerics",
+ "winresource",
+]
+
+[[package]]
+name = "argentwin-config"
+version = "0.2.22"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "argentwin-core"
+version = "0.2.22"
+
+[[package]]
+name = "argentwin-settings"
+version = "0.2.22"
+dependencies = [
+ "argentwin-config",
+ "argentwin-shell",
+ "argentwin-theme",
+ "base64 0.23.1",
+ "png",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "webview2-com",
+ "windows",
+]
+
+[[package]]
+name = "argentwin-shell"
+version = "0.2.22"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "windows",
+ "windows-collections",
+ "windows-core",
+ "windows-future",
+]
+
+[[package]]
+name = "argentwin-splash"
+version = "0.2.22"
+dependencies = [
+ "windows",
+]
+
+[[package]]
+name = "argentwin-theme"
+version = "0.2.22"
+dependencies = [
+ "material-colors",
+ "serde",
+]
+
+[[package]]
 name = "async-broadcast"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2242,84 +2320,6 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
-]
-
-[[package]]
-name = "norbanner"
-version = "0.2.22"
-dependencies = [
- "anyhow",
- "norbanner-config",
- "norbanner-core",
- "norbanner-shell",
- "norbanner-theme",
- "serde",
- "serde_json",
- "windows",
- "windows-core",
- "windows-future",
- "windows-numerics",
- "winresource",
-]
-
-[[package]]
-name = "norbanner-config"
-version = "0.2.22"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "norbanner-core"
-version = "0.2.22"
-
-[[package]]
-name = "norbanner-settings"
-version = "0.2.22"
-dependencies = [
- "base64 0.23.1",
- "norbanner-config",
- "norbanner-shell",
- "norbanner-theme",
- "png",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
- "webview2-com",
- "windows",
-]
-
-[[package]]
-name = "norbanner-shell"
-version = "0.2.22"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "windows",
- "windows-collections",
- "windows-core",
- "windows-future",
-]
-
-[[package]]
-name = "norbanner-splash"
-version = "0.2.22"
-dependencies = [
- "windows",
-]
-
-[[package]]
-name = "norbanner-theme"
-version = "0.2.22"
-dependencies = [
- "material-colors",
- "serde",
 ]
 
 [[package]]

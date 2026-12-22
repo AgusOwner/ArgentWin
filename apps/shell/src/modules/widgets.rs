@@ -1,4 +1,4 @@
-//! Norbanner's desktop: the wallpaper, the Desktop folder's icons and the
+//! ArgentWin's desktop: the wallpaper, the Desktop folder's icons and the
 //! widgets (clocks, what is playing and its lyrics, the month, notes and
 //! the system's load), drawn in the theme's colours over frosted glass,
 //! flat or turned in depth.
@@ -9,10 +9,10 @@
 use std::f32::consts::{PI, TAU};
 use std::time::Instant;
 
-use norbanner_config::{Config, Side, Widget};
-use norbanner_core::{calendar, geom::Rect};
-use norbanner_shell::sysinfo::format_bytes;
-use norbanner_theme::{Color, Palette};
+use argentwin_config::{Config, Side, Widget};
+use argentwin_core::{calendar, geom::Rect};
+use argentwin_shell::sysinfo::format_bytes;
+use argentwin_theme::{Color, Palette};
 
 use crate::{
     actions::{Action, Desk, DeskList},
@@ -193,7 +193,7 @@ pub fn fit_layout(widgets: &[Widget], from: &[(f32, f32)], to: &[(f32, f32)]) ->
             .filter(|(fw, fh)| *fw > 0.0 && *fh > 0.0)
             .unwrap_or((tw, th));
         let ratio = (tw / fw).min(th / fh);
-        let (mw, mh) = norbanner_config::widget_min_size(&w.kind, &w.style);
+        let (mw, mh) = argentwin_config::widget_min_size(&w.kind, &w.style);
         w.width = (w.width * ratio).max(mw).min(tw * 0.9).max(1.0);
         w.height = (w.height * ratio).max(mh).min(th * 0.9).max(1.0);
         w.date_size *= ratio;
@@ -252,7 +252,7 @@ pub fn safe_area(config: &Config, t: &crate::tokens::Tokens, bounds: Rect) -> Re
 fn accent(ui: &Ui, widget: &Widget) -> (Color, Color, Color) {
     let p = ui.pal;
     // A colour of the user's own: dark or light text on it, as it reads.
-    if let Some(rgb) = norbanner_config::parse_hex(&widget.color) {
+    if let Some(rgb) = argentwin_config::parse_hex(&widget.color) {
         let main = Color::from_u32(rgb);
         let on = if luma(main) > 0.55 {
             Color::rgba(0.08, 0.08, 0.1, 1.0)
@@ -1046,7 +1046,7 @@ fn card(ui: &mut Ui, widget: &Widget, r: Rect, bounds: Rect) {
 /// The blurred wallpaper for the frosted cards; `None` while the wallpaper
 /// moves (Wallpaper Engine, a video): a still picture of it, or of the one
 /// under it, would show behind the card as a second wallpaper.
-fn still_backdrop(ui: &Ui) -> Option<(u32, std::sync::Arc<norbanner_shell::icons::IconImage>)> {
+fn still_backdrop(ui: &Ui) -> Option<(u32, std::sync::Arc<argentwin_shell::icons::IconImage>)> {
     crate::ui::still_wallpaper(ui.config, ui.state)
         .then(|| ui.state.backdrop.clone())
         .flatten()
@@ -2357,7 +2357,7 @@ fn lyric_now(ui: &Ui) -> Option<(usize, std::time::Duration)> {
     } else {
         position.saturating_sub(offset)
     };
-    let index = norbanner_core::lyrics::index_at(&view.lines, position).or(view.current)?;
+    let index = argentwin_core::lyrics::index_at(&view.lines, position).or(view.current)?;
     Some((index, position))
 }
 
@@ -2366,7 +2366,7 @@ fn lyric_now(ui: &Ui) -> Option<(usize, std::time::Duration)> {
 /// Returns the words and the size used.
 fn lay_words(
     ui: &mut Ui,
-    line: &norbanner_core::lyrics::Line,
+    line: &argentwin_core::lyrics::Line,
     position: std::time::Duration,
     next_at: Option<std::time::Duration>,
     area: Rect,
@@ -2488,7 +2488,7 @@ fn lyrics(ui: &mut Ui, widget: &Widget, card: Rect, r: Rect) {
             t.rounding.extra_large,
             &widget.font,
             &widget.background,
-            norbanner_config::parse_hex(&widget.color).map(Color::from_u32),
+            argentwin_config::parse_hex(&widget.color).map(Color::from_u32),
         )
     {
         return;
@@ -3220,7 +3220,7 @@ fn music_wave(ui: &mut Ui, widget: &Widget, card: Rect, r: Rect) {
 /// and a bar for each of the last seven days; below, a row for each window
 /// of the plan's quota while its snapshot is fresh.
 fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
-    use norbanner_shell::claude_usage::short;
+    use argentwin_shell::claude_usage::short;
     let t = *ui.t;
     let p = *ui.pal;
     let (main, _, _) = accent(ui, widget);
@@ -3395,7 +3395,7 @@ fn claude(ui: &mut Ui, widget: &Widget, r: Rect) {
 /// the height they take.
 fn claude_quota(
     ui: &mut Ui,
-    rows: &[(&str, norbanner_config::quota::Window)],
+    rows: &[(&str, argentwin_config::quota::Window)],
     now: i64,
     main: Color,
     r: Rect,
@@ -4211,12 +4211,12 @@ fn grid(ui: &mut Ui, bounds: Rect) {
 
 thread_local! {
     /// The editor's grid as a picture, and what it was made for.
-    static GRID_PICTURE: std::cell::RefCell<Option<(String, std::sync::Arc<norbanner_shell::icons::IconImage>)>> =
+    static GRID_PICTURE: std::cell::RefCell<Option<(String, std::sync::Arc<argentwin_shell::icons::IconImage>)>> =
         const { std::cell::RefCell::new(None) };
 }
 
 /// The editor's dots, `w`×`h` pixels at `scale`, in `dot`'s colour.
-fn grid_picture(w: u32, h: u32, scale: f32, dot: Color) -> norbanner_shell::icons::IconImage {
+fn grid_picture(w: u32, h: u32, scale: f32, dot: Color) -> argentwin_shell::icons::IconImage {
     let mut bgra = vec![0u8; w as usize * h as usize * 4];
     let step = GRID * 4.0 * scale;
     let radius = 1.2 * scale;
@@ -4252,7 +4252,7 @@ fn grid_picture(w: u32, h: u32, scale: f32, dot: Color) -> norbanner_shell::icon
         }
         y += step;
     }
-    norbanner_shell::icons::IconImage {
+    argentwin_shell::icons::IconImage {
         width: w,
         height: h,
         bgra,
@@ -4696,7 +4696,7 @@ mod tests {
             assert!(r.x >= 0.0 && r.y >= 0.0 && r.right() <= 1280.0 && r.bottom() <= 720.0);
             assert!(w.width <= widgets[i].width);
             // Not under the style's least size.
-            let (mw, mh) = norbanner_config::widget_min_size("notes", "paper");
+            let (mw, mh) = argentwin_config::widget_min_size("notes", "paper");
             assert!(w.width >= mw && w.height >= mh);
             // None covers another.
             let others: Vec<Rect> = rects

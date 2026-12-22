@@ -1,6 +1,6 @@
 // The shell's surface: the frame around the screen smoothly merged with
 // every open drawer, plus a soft shadow cast into the hole where windows
-// show. Mirrors norbanner_core::sdf; keep the two in step.
+// show. Mirrors argentwin_core::sdf; keep the two in step.
 
 cbuffer Scene : register(b0)
 {

@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use norbanner_core::lyrics::{self, Line};
+use argentwin_core::lyrics::{self, Line};
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, WPARAM},
@@ -41,7 +41,7 @@ const UNISON_TRIES: usize = 3;
 /// How long the other services may still take once one has the lyrics.
 const PATIENCE: Duration = Duration::from_millis(2500);
 /// lrclib asks clients to name themselves.
-const AGENT: PCWSTR = w!("Norbanner (https://github.com/NobodyNot543/Norbanner)");
+const AGENT: PCWSTR = w!("ArgentWin (https://github.com/AgusOwner/ArgentWin)");
 /// Lyric files are small; anything bigger is not one.
 // A search answers with every version of the song, each with its plain and
 // its synced lyrics: 600 KB for a popular song is common.
@@ -113,7 +113,7 @@ impl Fetcher {
         {
             let results = results.clone();
             thread::Builder::new()
-                .name("norbanner-lyrics".into())
+                .name("argentwin-lyrics".into())
                 .spawn(move || run(&inbox, &results, window, message))
                 .ok()?;
         }
@@ -209,7 +209,7 @@ impl Fetcher {
                         versions.sort_by_key(|version| version.source);
                     }
                     if versions.is_empty() {
-                        norbanner_shell::log::line(&format!(
+                        argentwin_shell::log::line(&format!(
                             "lyrics: no synced lyrics for \"{}\" by {}",
                             song.title, song.artist
                         ));
@@ -218,7 +218,7 @@ impl Fetcher {
                     self.cache.insert(song, Known { versions, auto });
                 }
                 Err(()) => {
-                    norbanner_shell::log::line(&format!(
+                    argentwin_shell::log::line(&format!(
                         "lyrics: lookup failed for \"{}\" by {}; will try again",
                         song.title, song.artist
                     ));
@@ -252,7 +252,7 @@ struct Chosen(Vec<(String, String, String)>);
 
 impl Chosen {
     fn path() -> std::path::PathBuf {
-        norbanner_config::data_dir().join("lyrics.json")
+        argentwin_config::data_dir().join("lyrics.json")
     }
 
     fn load() -> Self {
@@ -272,7 +272,7 @@ impl Chosen {
             .map_err(std::io::Error::other)
             .and_then(|json| std::fs::write(&path, json));
         if let Err(error) = written {
-            norbanner_shell::log::line(&format!("lyrics: choice not saved: {error}"));
+            argentwin_shell::log::line(&format!("lyrics: choice not saved: {error}"));
         }
     }
 
@@ -349,7 +349,7 @@ fn ask_all(song: &Song, length: Option<Duration>, patient: bool) -> Result<Vec<V
         // Not waited for: one that is too late finds nobody listening. If it
         // can't start, its sender goes with it and nobody waits for it.
         let _ = thread::Builder::new()
-            .name("norbanner-lyrics-source".into())
+            .name("argentwin-lyrics-source".into())
             .spawn(move || answers.send((i, source(&song, length))));
     }
     drop(answers);
@@ -838,12 +838,12 @@ mod tests {
         assert!(unison_found > 0 && better_found > 0);
     }
 
-    /// Songs from `NORBANNER_LYRICS_SONGS` ("title|artist|seconds;…"),
+    /// Songs from `ARGENTWIN_LYRICS_SONGS` ("title|artist|seconds;…"),
     /// to see which service finds each (run with `--ignored --nocapture`).
     #[test]
     #[ignore = "needs the network"]
     fn tries_listed_songs() {
-        let list = std::env::var("NORBANNER_LYRICS_SONGS").unwrap_or_default();
+        let list = std::env::var("ARGENTWIN_LYRICS_SONGS").unwrap_or_default();
         for item in list.split(';').filter(|s| !s.trim().is_empty()) {
             let parts: Vec<&str> = item.split('|').collect();
             let [title, artist, seconds] = parts.as_slice() else {

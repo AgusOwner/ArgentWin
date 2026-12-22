@@ -1,8 +1,10 @@
+> Based on [Norbanner](https://github.com/NobodyNot543/Norbanner) by its contributors. MIT license.
+
 <div align="center">
 
-<img src="assets/brand/norbanner-readme.png" alt="Norbanner logo" width="128">
+<img src="assets/brand/argentwin-readme.png" alt="ArgentWin logo" width="128">
 
-### Norbanner — a Caelestia-style desktop shell for Windows
+### ArgentWin — a Caelestia-style desktop shell for Windows
 
   A frame around the screen, a vertical bar and drawers that grow out of its
   edges, coloured with Material You from your wallpaper.
@@ -11,9 +13,9 @@
 
 </div>
 
-![Norbanner on Windows: the bar on the left, and on its own desktop a clock, live lyrics and a music widget](assets/screenshots/norbanner-desktop.jpg)
+![ArgentWin on Windows: the bar on the left, and on its own desktop a clock, live lyrics and a music widget](assets/screenshots/argentwin-desktop.jpg)
 
-Norbanner brings the look and feel of [Caelestia](https://github.com/caelestia-dots/shell),
+ArgentWin brings the look and feel of [Caelestia](https://github.com/caelestia-dots/shell),
 the Quickshell shell for Hyprland, to Windows 10 and 11. It is written in Rust on
 Direct3D, Direct2D and DirectComposition; it shares
 Caelestia's design, not its code.
@@ -59,8 +61,8 @@ Caelestia's design, not its code.
 - **Settings app** styled after Caelestia's Nexus, in eight languages, with a
   live preview of the colours. Changes apply immediately; `shell.json` can
   also be edited by hand.
-- **Scriptable:** `norbanner shell drawers toggle launcher`, `norbanner shell scheme
-  variant vibrant`, `norbanner shell wallpaper set <file>`… (see
+- **Scriptable:** `argentwin shell drawers toggle launcher`, `argentwin shell scheme
+  variant vibrant`, `argentwin shell wallpaper set <file>`… (see
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#ipc)).
 - A watchdog restores the Windows taskbar and work area if the shell exits
   unexpectedly.
@@ -70,14 +72,14 @@ Caelestia modules are done and planned.
 
 ## Its own desktop
 
-Norbanner can replace Windows' desktop with its own, drawn on the GPU just in
+ArgentWin can replace Windows' desktop with its own, drawn on the GPU just in
 front of the wallpaper. Turn it on in Settings → *Desktop*.
 
 - **Your icons, synced.** The Desktop folder's files and shortcuts with their
   real icons, starting from the layout Windows already had. Select several
   with a drag or Ctrl and move them together; the cells under the pointer
   glow as you drag.
-- **Modern menus.** A right-click menu drawn by Norbanner that still carries
+- **Modern menus.** A right-click menu drawn by ArgentWin that still carries
   Windows' own commands (Open with, Send to, Git, Properties…), for one item or
   many.
 - **Categories.** Optional boxes that sort the icons by kind (apps, folders,
@@ -131,7 +133,7 @@ front of the wallpaper. Turn it on in Settings → *Desktop*.
 
 ## Install
 
-**[Download Norbanner-Setup.exe](https://github.com/NobodyNot543/Norbanner/releases/latest/download/Norbanner-Setup.exe)**
+**[Download ArgentWin-Setup.exe](https://github.com/AgusOwner/ArgentWin/releases/latest/download/ArgentWin-Setup.exe)**
 (Windows 10 version 1903 or later, or Windows 11; 64-bit). It installs for
 your user only, without administrator rights. SmartScreen may not recognise
 it yet: choose **More info → Run anyway**.
@@ -142,15 +144,15 @@ Prerequisites: Rust with the MSVC toolchain and the Visual Studio C++ Build
 Tools, Node.js and pnpm.
 
 ```powershell
-cargo run -p norbanner                 # the shell
-cargo run -p norbanner -- --restore    # bring the taskbar and work area back by hand
+cargo run -p argentwin                 # the shell
+cargo run -p argentwin -- --restore    # bring the taskbar and work area back by hand
 ```
 
 To try it without hiding your taskbar, point it at a test configuration:
 
 ```powershell
 '{ "general": { "replaceTaskbar": false, "reserveSpace": false } }' > $env:TEMP\shell.json
-$env:NORBANNER_CONFIG = "$env:TEMP\shell.json"; cargo run -p norbanner
+$env:ARGENTWIN_CONFIG = "$env:TEMP\shell.json"; cargo run -p argentwin
 ```
 
 Settings:
@@ -174,19 +176,19 @@ cd apps\settings; pnpm test; pnpm build
 
 | Path | Purpose |
 |---|---|
-| `apps/shell` | The shell (`norbanner.exe`) |
-| `apps/settings` | Tauri settings app (`norbanner-settings.exe`) |
-| `crates/norbanner-core` | Platform-independent motion, geometry, distance field, search |
-| `crates/norbanner-theme` | Material You colour schemes |
-| `crates/norbanner-config` | `shell.json` schema and persistence |
-| `crates/norbanner-shell` | Windows services |
+| `apps/shell` | The shell (`argentwin.exe`) |
+| `apps/settings` | Tauri settings app (`argentwin-settings.exe`) |
+| `crates/argentwin-core` | Platform-independent motion, geometry, distance field, search |
+| `crates/argentwin-theme` | Material You colour schemes |
+| `crates/argentwin-config` | `shell.json` schema and persistence |
+| `crates/argentwin-shell` | Windows services |
 | `assets/fonts` | Rubik, a Material Symbols Rounded subset (`scripts/subset-icons.py`) and Faith Collapsing |
 | `assets/models` | U²-Net's light version, which finds the wallpaper's subject for the depth clock |
-| `norbanner` | Website |
+| `argentwin` | Website |
 
 ## Privacy
 
-Norbanner collects no data and has no telemetry. It makes three optional
+ArgentWin collects no data and has no telemetry. It makes three optional
 network request paths:
 
 - Settings asks GitHub Releases for a newer version when it opens (turn it
@@ -204,12 +206,12 @@ network request paths:
 
 ## Credits
 
-Norbanner was built from two open-source projects:
+ArgentWin was built from two open-source projects:
 
 - **[Muelle](https://github.com/crafter-station/Muelle)** by Crafter Station
-  and contributors (MIT): the Windows code base Norbanner started from.
+  and contributors (MIT): the Windows code base ArgentWin started from.
 - **[Caelestia](https://github.com/caelestia-dots/shell)** by soramane and
-  contributors: the design Norbanner follows.
+  contributors: the design ArgentWin follows.
 
 Fonts: [Rubik](https://fonts.google.com/specimen/Rubik)
 (OFL), [Material Symbols](https://fonts.google.com/icons) (Apache 2.0) and

@@ -10,7 +10,7 @@
 //!
 //! Other shortcuts (`alt+space`, `ctrl+alt+end` …) use `RegisterHotKey`.
 //!
-//! Windows' own taskbar stays hidden while Norbanner runs, but it can still
+//! Windows' own taskbar stays hidden while ArgentWin runs, but it can still
 //! end up with the keyboard focus (after a click on the desktop, Win+D, or
 //! when the window in front closes), with its Start button selected: Enter
 //! or Space then "pressed" that button and opened Start. Those two keys are
@@ -22,7 +22,7 @@
 //! Win+Space goes to the shell while it shows the keyboard language, for its
 //! own switcher to answer instead of Windows'.
 //!
-//! While Norbanner's sliders are on, the volume keys go to the shell, not
+//! While ArgentWin's sliders are on, the volume keys go to the shell, not
 //! to Windows: Windows would show its own indicator for a frame or two
 //! before the shell could hide it.
 
@@ -168,8 +168,8 @@ fn send_mask() {
 fn release_masked(vk: VIRTUAL_KEY, scan: u32) -> bool {
     static ELEVATED: OnceLock<bool> = OnceLock::new();
     let elevated = *ELEVATED
-        .get_or_init(|| norbanner_shell::launcher::process_is_elevated(std::process::id()));
-    if !elevated && norbanner_shell::launcher::foreground_is_elevated() {
+        .get_or_init(|| argentwin_shell::launcher::process_is_elevated(std::process::id()));
+    if !elevated && argentwin_shell::launcher::foreground_is_elevated() {
         send_mask();
         return false;
     }
@@ -205,7 +205,7 @@ fn taskbar_in_front() -> bool {
 
 fn key_trace_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| env::var("NORBANNER_KEY_TRACE").is_ok_and(|value| value == "1"))
+    *ENABLED.get_or_init(|| env::var("ARGENTWIN_KEY_TRACE").is_ok_and(|value| value == "1"))
 }
 
 fn is_trace_key(vk: u16) -> bool {
@@ -314,7 +314,7 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
     {
         let win_after = WIN_DOWN.load(Ordering::Relaxed);
         let decision = if swallowed { "swallow" } else { "pass" };
-        norbanner_shell::log::line(&format!(
+        argentwin_shell::log::line(&format!(
             "key-trace vk=0x{vk:02X} flags=0x{flags:02X} injected={} extended={} action={} WIN_DOWN={win_before}->{win_after} async_vk=0x{:04X} async_lwin=0x{:04X} async_rwin=0x{:04X} decision={decision} callback_us={}",
             flags & LLKHF_INJECTED.0 != 0,
             flags & 0x01 != 0,
@@ -331,12 +331,12 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
             started.elapsed().as_micros()
         ));
         if let Some(before) = snapshot {
-            norbanner_shell::log::line(&format!("key-trace snap-before {before}"));
+            argentwin_shell::log::line(&format!("key-trace snap-before {before}"));
             let _ = thread::Builder::new()
-                .name("norbanner-key-trace".into())
+                .name("argentwin-key-trace".into())
                 .spawn(|| {
                     thread::sleep(Duration::from_millis(300));
-                    norbanner_shell::log::line(&format!(
+                    argentwin_shell::log::line(&format!(
                         "key-trace snap-after {}",
                         foreground_snapshot()
                     ));
@@ -537,7 +537,7 @@ fn parse(spec: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
 }
 
 /// Windows' own window and desktop navigation must not be claimed by a
-/// user-configured Norbanner shortcut.
+/// user-configured ArgentWin shortcut.
 fn is_windows_navigation(modifiers: HOT_KEY_MODIFIERS, key: u32) -> bool {
     modifiers.0 & MOD_WIN.0 != 0
         && matches!(
@@ -598,7 +598,7 @@ impl Hooks {
             match registered {
                 Ok(()) => self.registered.push(id),
                 Err(why) => {
-                    norbanner_shell::log::line(&format!("shortcut `{spec}` {why}"));
+                    argentwin_shell::log::line(&format!("shortcut `{spec}` {why}"));
                     taken.push(spec.to_string());
                 }
             }

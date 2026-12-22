@@ -3,9 +3,9 @@
 
 use std::time::{Duration, Instant};
 
-use norbanner_core::geom::Rect;
-use norbanner_shell::system::Battery;
-use norbanner_theme::Color;
+use argentwin_core::geom::Rect;
+use argentwin_shell::system::Battery;
+use argentwin_theme::Color;
 
 use crate::{
     actions::Action,

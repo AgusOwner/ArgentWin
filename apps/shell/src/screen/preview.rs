@@ -1,6 +1,6 @@
 //! Draws the shell to pictures, off the screen, to look at a theme without
 //! replacing the running shell:
-//! `NORBANNER_PREVIEW=<folder> cargo test -p norbanner preview -- --ignored`.
+//! `ARGENTWIN_PREVIEW=<folder> cargo test -p argentwin preview -- --ignored`.
 //!
 //! The folder holds `wall.png` (the wallpaper) and `back.png` (what would be
 //! behind the panels), as large as the picture to draw; each result is
@@ -8,17 +8,17 @@
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use norbanner_config::Mode;
-use norbanner_shell::wallpaper;
-use norbanner_theme::{Theme, Variant};
+use argentwin_config::Mode;
+use argentwin_shell::wallpaper;
+use argentwin_theme::{Theme, Variant};
 
 use super::*;
 use crate::state::{ActiveWindow, Clock};
 
 #[test]
-#[ignore = "writes pictures of the shell; needs a GPU and NORBANNER_PREVIEW"]
+#[ignore = "writes pictures of the shell; needs a GPU and ARGENTWIN_PREVIEW"]
 fn preview() -> Result<()> {
-    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+    let Ok(folder) = std::env::var("ARGENTWIN_PREVIEW") else {
         return Ok(());
     };
     let folder = PathBuf::from(folder);
@@ -31,7 +31,7 @@ fn preview() -> Result<()> {
     };
     register_class()?;
     let gpu = Gpu::new()?;
-    let (mut config, _) = norbanner_config::load_or_default(&norbanner_config::default_path());
+    let (mut config, _) = argentwin_config::load_or_default(&argentwin_config::default_path());
     crate::strings::set_language(config.general.language);
     config.appearance.neon_frame = false;
     let saved = config.clone();
@@ -41,22 +41,22 @@ fn preview() -> Result<()> {
         anyhow::bail!("wall.png and back.png are needed");
     };
     let (w, h) = (back.width as i32, back.height as i32);
-    let source = norbanner_theme::source_from_pixels(&wallpaper::pixels_of(&wall)).unwrap_or(0);
-    let apps = norbanner_shell::apps::list();
+    let source = argentwin_theme::source_from_pixels(&wallpaper::pixels_of(&wall)).unwrap_or(0);
+    let apps = argentwin_shell::apps::list();
     let mut launcher = LauncherState::default();
     launcher.taskbar = config.bar.pins.clone().unwrap_or_default();
     launcher.refresh(&apps, &config);
     let mut state = SystemState {
         clock: Clock::now(),
         apps: Arc::new(apps),
-        user_name: "Norbanner".into(),
+        user_name: "ArgentWin".into(),
         wallpaper: Some((1, Arc::new(wall))),
         active: Some(ActiveWindow {
             hwnd: 0,
             title: "Explorador de archivos".into(),
             app_id: "Microsoft.Windows.Explorer".into(),
         }),
-        network: Some(norbanner_shell::status::network()),
+        network: Some(argentwin_shell::status::network()),
         ..Default::default()
     };
     let mut song = crate::media::Track::default();
@@ -64,9 +64,9 @@ fn preview() -> Result<()> {
     song.artist = "Pitbull".into();
     song.playing = true;
     state.media = Some(song);
-    state.usage = norbanner_shell::sysinfo::Sampler::default().sample();
+    state.usage = argentwin_shell::sysinfo::Sampler::default().sample();
     state.icons.start(HWND::default());
-    state.battery = Some(norbanner_shell::system::Battery {
+    state.battery = Some(argentwin_shell::system::Battery {
         percent: 79,
         charging: true,
         saver: false,
@@ -150,8 +150,8 @@ fn preview() -> Result<()> {
             "side-more",
             "top-more",
         ] {
-            // `NORBANNER_PREVIEW_ONLY=own` draws only some.
-            if std::env::var("NORBANNER_PREVIEW_ONLY").is_ok_and(|only| !view.contains(&only)) {
+            // `ARGENTWIN_PREVIEW_ONLY=own` draws only some.
+            if std::env::var("ARGENTWIN_PREVIEW_ONLY").is_ok_and(|only| !view.contains(&only)) {
                 continue;
             }
             // Far from every monitor.
@@ -219,17 +219,17 @@ fn preview() -> Result<()> {
                     _ => 1.0,
                 };
                 config.bar.side = if view.ends_with("side") || view.ends_with("-whole") {
-                    norbanner_config::Side::Left
+                    argentwin_config::Side::Left
                 } else {
-                    norbanner_config::Side::Bottom
+                    argentwin_config::Side::Bottom
                 };
             }
             state.monitors = vec![(1, 1), (2, 2)];
             if let Some(side) = view.strip_suffix("-more").filter(|_| own.is_none()) {
                 config.bar.side = match side {
-                    "top" => norbanner_config::Side::Top,
-                    "bottom" => norbanner_config::Side::Bottom,
-                    _ => norbanner_config::Side::Right,
+                    "top" => argentwin_config::Side::Top,
+                    "bottom" => argentwin_config::Side::Bottom,
+                    _ => argentwin_config::Side::Right,
                 };
             }
             if view.ends_with("more") {
@@ -301,10 +301,10 @@ fn preview() -> Result<()> {
 /// Clocks in depth over `wall.png`, and the editor's inspector: written as
 /// `depth.bgra`, `edit-*.bgra`.
 #[test]
-#[ignore = "writes a picture; needs a GPU and NORBANNER_PREVIEW"]
+#[ignore = "writes a picture; needs a GPU and ARGENTWIN_PREVIEW"]
 fn depth_clock() -> Result<()> {
     use crate::modules::widgets;
-    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+    let Ok(folder) = std::env::var("ARGENTWIN_PREVIEW") else {
         return Ok(());
     };
     let folder = PathBuf::from(folder);
@@ -317,13 +317,13 @@ fn depth_clock() -> Result<()> {
     };
     register_class()?;
     let gpu = Gpu::new()?;
-    let (config, _) = norbanner_config::load_or_default(&norbanner_config::default_path());
+    let (config, _) = argentwin_config::load_or_default(&argentwin_config::default_path());
     let Some(wall) = wallpaper::full(&folder.join("wall.png"), 4096) else {
         anyhow::bail!("wall.png is needed");
     };
     let (w, h) = (wall.width as i32, wall.height as i32);
     let began = Instant::now();
-    let subject = norbanner_shell::subject::Subject::find(&wall);
+    let subject = argentwin_shell::subject::Subject::find(&wall);
     println!("subject: {} in {:?}", subject.is_some(), began.elapsed());
     let state = SystemState {
         clock: Clock::now(),
@@ -333,7 +333,7 @@ fn depth_clock() -> Result<()> {
     };
     let mut config = config;
     config.desktop.wallpaper = true;
-    let clock = norbanner_config::Widget {
+    let clock = argentwin_config::Widget {
         kind: "clock".into(),
         style: "huge".into(),
         depth: true,
@@ -345,12 +345,12 @@ fn depth_clock() -> Result<()> {
         ..Default::default()
     };
     let palette = Theme::from_source(0x00e0_4060, true, Variant::Fidelity).palette;
-    let outline = norbanner_config::Widget {
+    let outline = argentwin_config::Widget {
         style: "outline".into(),
         depth: false,
         ..clock.clone()
     };
-    let behind = norbanner_config::Widget {
+    let behind = argentwin_config::Widget {
         depth: true,
         date_free: true,
         date_x: 0.1,
@@ -358,7 +358,7 @@ fn depth_clock() -> Result<()> {
         date_size: 34.0,
         ..outline.clone()
     };
-    let apart = norbanner_config::Widget {
+    let apart = argentwin_config::Widget {
         x: 0.01,
         width: 300.0,
         height: 150.0,
@@ -441,10 +441,10 @@ fn depth_clock() -> Result<()> {
 /// one (pale red here: none of it may show): written as `glass-*.bgra`,
 /// 1920×1080.
 #[test]
-#[ignore = "writes pictures; needs a GPU and NORBANNER_PREVIEW"]
+#[ignore = "writes pictures; needs a GPU and ARGENTWIN_PREVIEW"]
 fn glass_widgets() -> Result<()> {
     use crate::modules::widgets;
-    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+    let Ok(folder) = std::env::var("ARGENTWIN_PREVIEW") else {
         return Ok(());
     };
     let folder = PathBuf::from(folder);
@@ -461,7 +461,7 @@ fn glass_widgets() -> Result<()> {
         anyhow::bail!("wall.png is needed");
     };
     let widget = |kind: &str, style: &str, background: &str, at: [f32; 4], tilt: f32| {
-        norbanner_config::Widget {
+        argentwin_config::Widget {
             kind: kind.into(),
             style: style.into(),
             background: background.into(),
@@ -528,7 +528,7 @@ fn glass_widgets() -> Result<()> {
             selected: false,
         })
         .collect();
-    let mut config = norbanner_config::Config::default();
+    let mut config = argentwin_config::Config::default();
     config.desktop.icon_size = "large".into();
     config.desktop.wallpaper = true;
     config.theme.liquid_glass = true;
@@ -543,7 +543,7 @@ fn glass_widgets() -> Result<()> {
         ("glass-live-plain", true, false),
     ] {
         let picture = if engine {
-            norbanner_shell::icons::IconImage {
+            argentwin_shell::icons::IconImage {
                 width: 64,
                 height: 36,
                 bgra: [170, 170, 255, 255].repeat(64 * 36),
@@ -626,10 +626,10 @@ fn glass_widgets() -> Result<()> {
 /// in depth, flat and small, as its drips grow and let go. Written as
 /// `drip-*.bgra`, 1920×1080, with what each frame takes.
 #[test]
-#[ignore = "writes pictures; needs a GPU and NORBANNER_PREVIEW"]
+#[ignore = "writes pictures; needs a GPU and ARGENTWIN_PREVIEW"]
 fn drip_widget() -> Result<()> {
     use crate::modules::widgets;
-    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+    let Ok(folder) = std::env::var("ARGENTWIN_PREVIEW") else {
         return Ok(());
     };
     let folder = PathBuf::from(folder);
@@ -648,7 +648,7 @@ fn drip_widget() -> Result<()> {
     ) else {
         anyhow::bail!("wall.png and art.png are needed");
     };
-    let widget = |color: &str, at: [f32; 4], tilt: f32| norbanner_config::Widget {
+    let widget = |color: &str, at: [f32; 4], tilt: f32| argentwin_config::Widget {
         kind: "music".into(),
         style: "drip".into(),
         color: color.into(),
@@ -674,7 +674,7 @@ fn drip_widget() -> Result<()> {
     track.repeat = Some(crate::media::Repeat::All);
     track.timeline = crate::media::Timeline::starting(Duration::from_secs(149), 1.0);
     track.artwork = Some(Arc::new(art));
-    let mut config = norbanner_config::Config::default();
+    let mut config = argentwin_config::Config::default();
     config.desktop.wallpaper = true;
     let palette = Theme::from_source(0x0020_80e0, true, Variant::Fidelity).palette;
     let light = Theme::from_source(0x0020_80e0, false, Variant::Fidelity).palette;
@@ -693,8 +693,8 @@ fn drip_widget() -> Result<()> {
     };
     let mut screen = Screen::new(&gpu, 1, rect, 1.0)?;
     let tokens = Tokens::for_scale(&config, 1.0);
-    // `NORBANNER_PREVIEW_COST=1` only measures: the processor time of a frame.
-    let cost = std::env::var("NORBANNER_PREVIEW_COST").is_ok();
+    // `ARGENTWIN_PREVIEW_COST=1` only measures: the processor time of a frame.
+    let cost = std::env::var("ARGENTWIN_PREVIEW_COST").is_ok();
     let many = (0..if cost { 400 } else { 0 }).map(|k| ("cost", 7.0 + k as f32 / 30.0, 1));
     let mut counted = None;
     let is_play = |kind: &crate::ui::HitKind| {
@@ -806,10 +806,10 @@ fn drip_widget() -> Result<()> {
 /// and light, with and without liquid glass, and on a short screen: written
 /// as `cc-*.bgra` with their size in the name.
 #[test]
-#[ignore = "writes pictures; needs a GPU and NORBANNER_PREVIEW"]
+#[ignore = "writes pictures; needs a GPU and ARGENTWIN_PREVIEW"]
 fn control_centre() -> Result<()> {
-    use norbanner_config::Side;
-    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+    use argentwin_config::Side;
+    let Ok(folder) = std::env::var("ARGENTWIN_PREVIEW") else {
         return Ok(());
     };
     let folder = PathBuf::from(folder);
@@ -822,7 +822,7 @@ fn control_centre() -> Result<()> {
     };
     register_class()?;
     let gpu = Gpu::new()?;
-    let mut config = norbanner_config::Config::default();
+    let mut config = argentwin_config::Config::default();
     config.bar.centered = true;
     config.appearance.neon_frame = false;
     let (Some(wall), Some(back)) = (
@@ -841,34 +841,34 @@ fn control_centre() -> Result<()> {
     let monitor = 1;
     let mut state = SystemState {
         clock: Clock::now(),
-        user_name: "Norbanner".into(),
+        user_name: "ArgentWin".into(),
         avatar: cover,
         wallpaper: Some((1, Arc::new(wall))),
-        network: Some(norbanner_shell::status::Network::Wifi {
+        network: Some(argentwin_shell::status::Network::Wifi {
             bars: 4,
             has_internet: true,
         }),
-        volume: Some(norbanner_shell::status::Volume {
+        volume: Some(argentwin_shell::status::Volume {
             level: 3,
             percent: 62,
             muted: false,
         }),
         bluetooth: Some(true),
-        battery: Some(norbanner_shell::system::Battery {
+        battery: Some(argentwin_shell::system::Battery {
             percent: 79,
             charging: false,
             saver: false,
         }),
         media: Some(song),
-        cover_color: Some(norbanner_theme::Color::rgba(0.9, 0.4, 0.2, 1.0)),
+        cover_color: Some(argentwin_theme::Color::rgba(0.9, 0.4, 0.2, 1.0)),
         ..Default::default()
     };
     state.brightness.insert(monitor, 0.35);
-    state.wifi.report = Some(norbanner_shell::wifi::Report {
+    state.wifi.report = Some(argentwin_shell::wifi::Report {
         adapter: true,
         on: true,
         location: true,
-        networks: vec![norbanner_shell::wifi::Network {
+        networks: vec![argentwin_shell::wifi::Network {
             ssid: "Wi-Fi casa".into(),
             bars: 4,
             connected: true,
@@ -928,14 +928,14 @@ fn control_centre() -> Result<()> {
     Ok(())
 }
 
-/// The desktop as its layer draws it, with folders and, when `NORBANNER_LIVE`
+/// The desktop as its layer draws it, with folders and, when `ARGENTWIN_LIVE`
 /// names a GIF or a video, that playing behind everything: written as
 /// `desktop.bgra`.
 #[test]
-#[ignore = "writes a picture; needs a GPU and NORBANNER_PREVIEW"]
+#[ignore = "writes a picture; needs a GPU and ARGENTWIN_PREVIEW"]
 fn desktop() -> Result<()> {
     use crate::modules::widgets::{self, DeskIcon};
-    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+    let Ok(folder) = std::env::var("ARGENTWIN_PREVIEW") else {
         return Ok(());
     };
     let folder = PathBuf::from(folder);
@@ -948,14 +948,14 @@ fn desktop() -> Result<()> {
     };
     register_class()?;
     let gpu = Gpu::new()?;
-    let (mut config, _) = norbanner_config::load_or_default(&norbanner_config::default_path());
+    let (mut config, _) = argentwin_config::load_or_default(&argentwin_config::default_path());
     config.desktop.wallpaper = true;
     config.desktop.icon_size = "large".into();
     let Some(wall) = wallpaper::full(&folder.join("wall.png"), 4096) else {
         anyhow::bail!("wall.png is needed");
     };
     let (w, h) = (wall.width as i32, wall.height as i32);
-    let mut live = std::env::var("NORBANNER_LIVE")
+    let mut live = std::env::var("ARGENTWIN_LIVE")
         .ok()
         .and_then(|path| crate::live_wallpaper::Live::open(&path, w as u32, &gpu));
     if let Some(live) = &mut live {
@@ -967,7 +967,7 @@ fn desktop() -> Result<()> {
     }
     let mut blurred = crate::backdrop::shrink(&wall, 360);
     crate::backdrop::blur(&mut blurred, 12);
-    let source = norbanner_theme::source_from_pixels(&wallpaper::pixels_of(&wall)).unwrap_or(0);
+    let source = argentwin_theme::source_from_pixels(&wallpaper::pixels_of(&wall)).unwrap_or(0);
     let state = SystemState {
         clock: Clock::now(),
         wallpaper: Some((1, Arc::new(wall))),
@@ -1059,10 +1059,10 @@ fn desktop() -> Result<()> {
 /// chosen, and going in as a television switched off: written as
 /// `star-*.bgra`, 1920×1080.
 #[test]
-#[ignore = "writes pictures; needs a GPU and NORBANNER_PREVIEW"]
+#[ignore = "writes pictures; needs a GPU and ARGENTWIN_PREVIEW"]
 fn star_play() -> Result<()> {
     use crate::modules::overlay::{self, Overlay};
-    let Ok(folder) = std::env::var("NORBANNER_PREVIEW") else {
+    let Ok(folder) = std::env::var("ARGENTWIN_PREVIEW") else {
         return Ok(());
     };
     let folder = PathBuf::from(folder);
@@ -1075,7 +1075,7 @@ fn star_play() -> Result<()> {
     };
     register_class()?;
     let gpu = Gpu::new()?;
-    let (config, _) = norbanner_config::load_or_default(&norbanner_config::default_path());
+    let (config, _) = argentwin_config::load_or_default(&argentwin_config::default_path());
     let palette = Theme::from_source(0x00e0_4060, true, Variant::Fidelity).palette;
     let state = SystemState::default();
     let (w, h) = (1920, 1080);

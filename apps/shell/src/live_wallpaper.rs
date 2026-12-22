@@ -20,8 +20,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use norbanner_core::{anim::fits, geom::Rect};
-use norbanner_shell::{
+use argentwin_core::{anim::fits, geom::Rect};
+use argentwin_shell::{
     icons::IconImage,
     wallpaper::{Media, media},
 };
@@ -98,7 +98,7 @@ impl Live {
         };
         opened
             .map_err(|error| {
-                norbanner_shell::log::line(&format!(
+                argentwin_shell::log::line(&format!(
                     "live wallpaper: could not play {}: {error}",
                     path.display()
                 ));
@@ -215,7 +215,7 @@ impl Gif {
                 // Full, the channel holds the worker back (a paused
                 // wallpaper costs nothing); closed, it ends it.
                 if play_gif(&file, 40_000_000, |_, frame| tx.send(frame).is_ok()).is_none() {
-                    norbanner_shell::log::line(&format!(
+                    argentwin_shell::log::line(&format!(
                         "live wallpaper: could not read {}",
                         file.display()
                     ));
@@ -571,7 +571,7 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
     fn EventNotify(&self, event: u32, param1: usize, param2: u32) -> windows::core::Result<()> {
         if event == MF_MEDIA_ENGINE_EVENT_ERROR.0 as u32 {
             self.0.store((param1 as u32).max(1), Ordering::Relaxed);
-            norbanner_shell::log::line(&format!(
+            argentwin_shell::log::line(&format!(
                 "live wallpaper: the video cannot be played (error {param1}, {param2:#010x})"
             ));
         }
@@ -766,7 +766,7 @@ impl Video {
             match Player::open(&self.path, gpu, &self.error) {
                 Ok(player) => self.player = Some(player),
                 Err(error) => {
-                    norbanner_shell::log::line(&format!(
+                    argentwin_shell::log::line(&format!(
                         "live wallpaper: could not go on with {}: {error}",
                         self.path.display()
                     ));
@@ -911,7 +911,7 @@ mod tests {
             gif.push(0);
         }
         gif.push(b';');
-        let path = std::env::temp_dir().join(format!("norbanner-{}.gif", std::process::id()));
+        let path = std::env::temp_dir().join(format!("argentwin-{}.gif", std::process::id()));
         std::fs::write(&path, &gif)?;
         let mut seen = Vec::new();
         let read = play_gif(&path, 40_000_000, |_, (image, delay)| {
@@ -936,7 +936,7 @@ mod tests {
             gif.push(0);
         }
         gif.push(b';');
-        let path = std::env::temp_dir().join(format!("norbanner-logo-{}.gif", std::process::id()));
+        let path = std::env::temp_dir().join(format!("argentwin-logo-{}.gif", std::process::id()));
         std::fs::write(&path, &gif)?;
         let frames = logo_frames(&path, 1).unwrap_or_default();
         std::fs::remove_file(&path)?;
@@ -956,11 +956,11 @@ mod tests {
 mod live_tests {
     use super::*;
 
-    /// `NORBANNER_LIVE=<file.gif|file.mp4> cargo test -- --ignored live_plays`
+    /// `ARGENTWIN_LIVE=<file.gif|file.mp4> cargo test -- --ignored live_plays`
     #[test]
     #[ignore = "needs a GIF or a video, and a GPU"]
     fn live_plays() {
-        let Ok(path) = std::env::var("NORBANNER_LIVE") else {
+        let Ok(path) = std::env::var("ARGENTWIN_LIVE") else {
             return;
         };
         // SAFETY: COM for this test thread.

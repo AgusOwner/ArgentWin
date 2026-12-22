@@ -5,7 +5,7 @@
 use crate::{
     actions::Action, icons, render::paint::TextStyle, state::image_key, strings::word, ui::Ui,
 };
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 
 pub fn draw(ui: &mut Ui, rect: Rect) {
     let t = *ui.t;

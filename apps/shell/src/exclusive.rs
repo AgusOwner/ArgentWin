@@ -16,13 +16,13 @@
 //!   `Win+Right` then stop working while `Win+Up` and `Win+Down` still do.
 //!
 //! The original work area is saved before the first change (see
-//! `norbanner_shell::workarea`), so it is put back on exit, or by the
+//! `argentwin_shell::workarea`), so it is put back on exit, or by the
 //! watchdog after a crash; Explorer drops the AppBars by itself when their
 //! windows go away.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use norbanner_shell::{
+use argentwin_shell::{
     appbar::{AppBar, Edge},
     workarea::{self, Reserve},
 };
@@ -39,7 +39,7 @@ use windows::{
     core::{PCWSTR, w},
 };
 
-const CLASS: PCWSTR = w!("NorbannerShellEdge");
+const CLASS: PCWSTR = w!("ArgentWinShellEdge");
 /// The message Explorer sends the AppBars (position changes, full screen);
 /// nothing to do with it, the work area is checked on its own.
 const WM_APPBAR: u32 = WM_APP + 30;
@@ -130,7 +130,7 @@ impl Exclusive {
         // while Win+Up and Win+Down still work. The direct reservation is
         // only the fallback for when an AppBar could not reserve its edge.
         if !by_appbars {
-            norbanner_shell::log::line(
+            argentwin_shell::log::line(
                 "an edge could not be reserved as an AppBar; setting the work area directly",
             );
             workarea::reserve(monitor, reserve);
@@ -150,7 +150,7 @@ impl Exclusive {
                     CreateWindowExW(
                         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                         CLASS,
-                        w!("Norbanner edge"),
+                        w!("ArgentWin edge"),
                         WS_POPUP,
                         0,
                         0,

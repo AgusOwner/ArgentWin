@@ -1,6 +1,6 @@
 //! The vertical bar on the left edge.
 //!
-//! Its look is Norbanner's own: two gradient orbs (the logo and power) close
+//! Its look is ArgentWin's own: two gradient orbs (the logo and power) close
 //! the bar at each end; workspaces are numbered orbs, the current one glowing
 //! in the wallpaper's colours, each with tiles for the apps on it; a record
 //! disc for what is playing, with its progress ring; large gradient clock
@@ -9,13 +9,13 @@
 
 use std::time::Instant;
 
-use norbanner_config::Config;
-use norbanner_core::{
+use argentwin_config::Config;
+use argentwin_core::{
     anim::{Anim, Curve, logo_key},
     geom::Rect,
 };
-use norbanner_shell::status::Network;
-use norbanner_theme::Color;
+use argentwin_shell::status::Network;
+use argentwin_theme::Color;
 
 use crate::{
     actions::Action,
@@ -728,7 +728,7 @@ fn claude_quota(
 }
 
 /// The logo, on its own (no background): the image set in `bar.logo`, or
-/// Norbanner's. It grows a little under the pointer. Click: the launcher.
+/// ArgentWin's. It grows a little under the pointer. Click: the launcher.
 fn logo(ui: &mut Ui, rect: Rect) {
     let hovered = ui.hovered(rect);
     ui.click(rect, Action::ToggleLauncher);
@@ -1060,11 +1060,11 @@ fn more_button(ui: &mut Ui, tile: Rect, side: f32, hidden: usize, along: Along) 
     );
     // Down is the arrow up turned: the font has only that one.
     let (glyph, turn) = match (along, ui.config.bar.side) {
-        (Along::Vertical, norbanner_config::Side::Right) => (icons::CHEVRON_LEFT, false),
+        (Along::Vertical, argentwin_config::Side::Right) => (icons::CHEVRON_LEFT, false),
         (Along::Vertical, _) => (icons::CHEVRON_RIGHT, false),
         (Along::Horizontal, side) => (
             icons::EXPAND_LESS,
-            matches!(side, norbanner_config::Side::Top),
+            matches!(side, argentwin_config::Side::Top),
         ),
     };
     let (x, y) = tile.center();
@@ -1188,7 +1188,7 @@ fn active_label(ui: &Ui) -> String {
         .map_or_else(|| DESKTOP_LABEL.to_string(), |active| app_label(ui, active))
 }
 
-const DESKTOP_LABEL: &str = "Norbanner";
+const DESKTOP_LABEL: &str = "ArgentWin";
 
 fn active_window(ui: &mut Ui, rect: Rect, along: Along) {
     let active = ui.state.active.clone();
@@ -1729,7 +1729,7 @@ fn status_icons(ui: &mut Ui, rect: Rect, state: &mut BarState, along: Along, key
 pub fn avatar(
     ui: &mut Ui,
     shape: Rect,
-    picture: &norbanner_shell::icons::IconImage,
+    picture: &argentwin_shell::icons::IconImage,
     (a, b): (Color, Color),
     hovered: bool,
 ) {
@@ -1843,7 +1843,7 @@ mod tests {
     }
 
     fn tokens() -> crate::tokens::Tokens {
-        crate::tokens::Tokens::new(&norbanner_config::Config::default())
+        crate::tokens::Tokens::new(&argentwin_config::Config::default())
     }
 
     fn close(a: f32, b: f32) -> bool {
@@ -1910,7 +1910,7 @@ mod tests {
 
     #[test]
     fn a_wide_keyboard_code_widens_its_cell_only_on_a_horizontal_bar() {
-        let t = crate::tokens::Tokens::new(&norbanner_config::Config::default());
+        let t = crate::tokens::Tokens::new(&argentwin_config::Config::default());
         let icon_cell = t.icon.small + t.spacing.small;
         let wide = t.icon.small * 2.0;
         assert_eq!(

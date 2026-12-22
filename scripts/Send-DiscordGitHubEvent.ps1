@@ -115,7 +115,7 @@ $labels = @($item.labels | ForEach-Object { $_.name })
 if ($labels.Count) { $fields.Add(@{ name = '🏷️ Etiquetas'; value = Limit ($labels -join ', ') 200; inline = $true }) }
 if ($original) { $fields.Add(@{ name = '🇬🇧 Original en inglés (traducido arriba)'; value = Limit $original 1000; inline = $false }) }
 
-$what = if ($isPr) { 'Pull request: código que alguien propone sumar a Norbanner' } else { 'Issue: un fallo reportado o una idea para Norbanner' }
+$what = if ($isPr) { 'Pull request: código que alguien propone sumar a ArgentWin' } else { 'Issue: un fallo reportado o una idea para ArgentWin' }
 $card = @{
     title       = Limit "$($kind[0])  ·  #$($item.number)" 250
     url         = $item.html_url
@@ -131,7 +131,7 @@ $button = @(@{ type = 1; components = @(
 ) })
 
 function Send([bool] $withButton) {
-    $body = @{ username = 'GitHub · Norbanner'; embeds = @($card); allowed_mentions = @{ parse = @() } }
+    $body = @{ username = 'GitHub · ArgentWin'; embeds = @($card); allowed_mentions = @{ parse = @() } }
     $uri = "$($Webhook)?wait=true"
     if ($withButton) { $body.components = $button; $uri += '&with_components=true' }
     Invoke-RestMethod -Method Post -Uri $uri -ContentType 'application/json; charset=utf-8' `

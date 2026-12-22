@@ -4,7 +4,7 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use norbanner_config::Language;
+use argentwin_config::Language;
 
 pub struct Strings {
     pub launcher_placeholder: &'static str,
@@ -132,7 +132,7 @@ const EN: Strings = Strings {
     action_shutdown_desc: "Turn the computer off",
     action_reboot_desc: "Restart the computer",
     action_settings_desc: "Configure the shell",
-    action_quit_desc: "Close Norbanner and bring back the taskbar",
+    action_quit_desc: "Close ArgentWin and bring back the taskbar",
     nothing_playing: "Nothing playing",
     os_build: "Build",
     tray_close: "Close",
@@ -210,7 +210,7 @@ const ES: Strings = Strings {
     action_shutdown_desc: "Apaga el equipo",
     action_reboot_desc: "Reinicia el equipo",
     action_settings_desc: "Configura la shell",
-    action_quit_desc: "Cierra Norbanner y devuelve la barra de tareas",
+    action_quit_desc: "Cierra ArgentWin y devuelve la barra de tareas",
     nothing_playing: "No se reproduce nada",
     os_build: "Compilación",
     tray_close: "Cerrar",
@@ -288,7 +288,7 @@ const FR: Strings = Strings {
     action_shutdown_desc: "Éteindre l'ordinateur",
     action_reboot_desc: "Redémarrer l'ordinateur",
     action_settings_desc: "Configurer le shell",
-    action_quit_desc: "Fermer Norbanner et rendre la barre des tâches",
+    action_quit_desc: "Fermer ArgentWin et rendre la barre des tâches",
     nothing_playing: "Aucune lecture",
     os_build: "Build",
     tray_close: "Fermer",
@@ -366,7 +366,7 @@ const PT: Strings = Strings {
     action_shutdown_desc: "Desligue o computador",
     action_reboot_desc: "Reinicie o computador",
     action_settings_desc: "Configure a shell",
-    action_quit_desc: "Feche o Norbanner e devolva a barra de tarefas",
+    action_quit_desc: "Feche o ArgentWin e devolva a barra de tarefas",
     nothing_playing: "Nada tocando",
     os_build: "Build",
     tray_close: "Fechar",
@@ -405,7 +405,7 @@ const PT: Strings = Strings {
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
 pub fn set_language(language: Language) {
-    use norbanner_shell::system::{UiLanguage, ui_language};
+    use argentwin_shell::system::{UiLanguage, ui_language};
     let resolved = match language {
         Language::System => match ui_language() {
             UiLanguage::Spanish => 1,
@@ -594,10 +594,10 @@ const WORDS: &[(&str, [&str; 4])] = &[
     (
         "wall_needs_desktop",
         [
-            "Videos need Norbanner's desktop on",
-            "Los vídeos necesitan el escritorio de Norbanner activado",
-            "Les vidéos demandent le bureau de Norbanner",
-            "Vídeos precisam da área de trabalho do Norbanner",
+            "Videos need ArgentWin's desktop on",
+            "Los vídeos necesitan el escritorio de ArgentWin activado",
+            "Les vidéos demandent le bureau de ArgentWin",
+            "Vídeos precisam da área de trabalho do ArgentWin",
         ],
     ),
     (
@@ -1024,10 +1024,10 @@ const WORDS: &[(&str, [&str; 4])] = &[
     (
         "return_windows_desc",
         [
-            "Close Norbanner and bring Windows' taskbar back",
-            "Cierra Norbanner y devuelve la barra de tareas de Windows",
-            "Ferme Norbanner et rend la barre des tâches de Windows",
-            "Fecha o Norbanner e devolve a barra de tarefas do Windows",
+            "Close ArgentWin and bring Windows' taskbar back",
+            "Cierra ArgentWin y devuelve la barra de tareas de Windows",
+            "Ferme ArgentWin et rend la barre des tâches de Windows",
+            "Fecha o ArgentWin e devolve a barra de tarefas do Windows",
         ],
     ),
     (
@@ -1042,10 +1042,10 @@ const WORDS: &[(&str, [&str; 4])] = &[
     (
         "return_windows_body",
         [
-            "Norbanner will close, Windows' taskbar will come back and File Explorer will restart.\n\nYou can open Norbanner again from the Start menu whenever you like. Continue?",
-            "Norbanner se cerrará, volverá la barra de tareas de Windows y se reiniciará el Explorador de archivos.\n\nPuedes volver a abrir Norbanner desde el menú Inicio cuando quieras. ¿Continuar?",
-            "Norbanner va se fermer, la barre des tâches de Windows va revenir et l'Explorateur de fichiers va redémarrer.\n\nVous pourrez rouvrir Norbanner depuis le menu Démarrer quand vous voudrez. Continuer ?",
-            "O Norbanner vai fechar, a barra de tarefas do Windows vai voltar e o Explorador de Arquivos vai reiniciar.\n\nVocê pode abrir o Norbanner de novo pelo menu Iniciar quando quiser. Continuar?",
+            "ArgentWin will close, Windows' taskbar will come back and File Explorer will restart.\n\nYou can open ArgentWin again from the Start menu whenever you like. Continue?",
+            "ArgentWin se cerrará, volverá la barra de tareas de Windows y se reiniciará el Explorador de archivos.\n\nPuedes volver a abrir ArgentWin desde el menú Inicio cuando quieras. ¿Continuar?",
+            "ArgentWin va se fermer, la barre des tâches de Windows va revenir et l'Explorateur de fichiers va redémarrer.\n\nVous pourrez rouvrir ArgentWin depuis le menu Démarrer quand vous voudrez. Continuer ?",
+            "O ArgentWin vai fechar, a barra de tarefas do Windows vai voltar e o Explorador de Arquivos vai reiniciar.\n\nVocê pode abrir o ArgentWin de novo pelo menu Iniciar quando quiser. Continuar?",
         ],
     ),
     (
@@ -2081,9 +2081,9 @@ const WORDS: &[(&str, [&str; 4])] = &[
         "liquid_glass_desc",
         [
             "The whole shell as clear glass, in the light or dark mode",
-            "Todo Norbanner como un cristal transparente, en modo claro u oscuro",
-            "Tout Norbanner en verre transparent, en mode clair ou sombre",
-            "Todo o Norbanner como vidro transparente, no modo claro ou escuro",
+            "Todo ArgentWin como un cristal transparente, en modo claro u oscuro",
+            "Tout ArgentWin en verre transparent, en mode clair ou sombre",
+            "Todo o ArgentWin como vidro transparente, no modo claro ou escuro",
         ],
     ),
     (
@@ -2300,12 +2300,12 @@ const WORDS: &[(&str, [&str; 4])] = &[
         ],
     ),
     (
-        "norbanner_settings",
+        "argentwin_settings",
         [
-            "Norbanner settings",
-            "Ajustes de Norbanner",
-            "Paramètres de Norbanner",
-            "Configurações do Norbanner",
+            "ArgentWin settings",
+            "Ajustes de ArgentWin",
+            "Paramètres de ArgentWin",
+            "Configurações do ArgentWin",
         ],
     ),
     (

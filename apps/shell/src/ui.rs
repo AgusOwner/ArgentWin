@@ -4,9 +4,9 @@
 
 use std::time::Instant;
 
-use norbanner_config::Config;
-use norbanner_core::geom::Rect;
-use norbanner_theme::{Color, Palette};
+use argentwin_config::Config;
+use argentwin_core::geom::Rect;
+use argentwin_theme::{Color, Palette};
 
 use crate::{
     actions::Action,

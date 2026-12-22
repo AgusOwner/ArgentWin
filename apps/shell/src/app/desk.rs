@@ -4,9 +4,9 @@
 
 use std::{sync::Arc, thread, time::Instant};
 
-use norbanner_config::{WIDGET_PARTS, WIDGET_STYLES, Widget, widget_min_size, widget_size};
-use norbanner_core::geom::Rect;
-use norbanner_shell::desktop_items::{self, DesktopItem};
+use argentwin_config::{WIDGET_PARTS, WIDGET_STYLES, Widget, widget_min_size, widget_size};
+use argentwin_core::geom::Rect;
+use argentwin_shell::desktop_items::{self, DesktopItem};
 use windows::Win32::{
     Foundation::POINT,
     UI::{
@@ -95,13 +95,13 @@ impl App {
                 if (desk.rect != rect || (desk.scale - scale).abs() > f32::EPSILON)
                     && let Err(error) = desk.relocate(&self.gpu, rect, scale)
                 {
-                    norbanner_shell::log::line(&format!("desktop: {error:#}"));
+                    argentwin_shell::log::line(&format!("desktop: {error:#}"));
                 }
             } else {
                 match DesktopLayer::new(&self.gpu, monitor, rect, scale) {
                     Ok(desk) => self.desks.push(desk),
                     Err(error) => {
-                        norbanner_shell::log::line(&format!("desktop: {error:#}"));
+                        argentwin_shell::log::line(&format!("desktop: {error:#}"));
                     }
                 }
             }
@@ -115,7 +115,7 @@ impl App {
         if self.state.wallpaper.is_none() {
             self.load_backdrop(self.wallpaper_generation);
         }
-        // Norbanner's icons in place of Windows' ones, never both.
+        // ArgentWin's icons in place of Windows' ones, never both.
         crate::desktop::hide_windows_icons(!self.desks.is_empty() && self.config.desktop.icons);
         self.request_desk_items();
     }
@@ -330,10 +330,10 @@ impl App {
                 let usage = tracker.lock().ok().map(|mut tracker| {
                     tracker.refresh(
                         std::time::SystemTime::now(),
-                        norbanner_shell::claude_usage::local_offset(),
+                        argentwin_shell::claude_usage::local_offset(),
                     )
                 });
-                let quota = norbanner_config::quota::load(&norbanner_config::quota::default_path());
+                let quota = argentwin_config::quota::load(&argentwin_config::quota::default_path());
                 busy.store(false, Ordering::Release);
                 if let Some(usage) = usage {
                     let _ = tx.send(Work::Claude(usage, quota));
@@ -634,7 +634,7 @@ impl App {
                     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                     let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
                 }
-                let subject = norbanner_shell::subject::Subject::find(&image);
+                let subject = argentwin_shell::subject::Subject::find(&image);
                 let _ = tx.send(super::Work::Subject(number, subject));
                 super::wake(control);
             });
@@ -896,7 +896,7 @@ impl App {
                 .map(|fence| (fence.key.to_string(), fence.rect))
                 .collect();
             if let Err(error) = drawn {
-                norbanner_shell::log::line(&format!("could not draw the desktop: {error:#}"));
+                argentwin_shell::log::line(&format!("could not draw the desktop: {error:#}"));
             }
             desk.hits = hits;
             desk.placed = placed;
@@ -970,7 +970,7 @@ impl App {
                 widgets::draw_moving(&mut ui, bounds, &config.desktop.widgets, &moving, palettes);
             });
         if let Err(error) = drawn {
-            norbanner_shell::log::line(&format!("could not draw the desktop: {error:#}"));
+            argentwin_shell::log::line(&format!("could not draw the desktop: {error:#}"));
         }
         true
     }
@@ -1789,7 +1789,7 @@ impl App {
             Entry::Icon(4, word("open_desktop_folder").into(), crate::icons::FOLDER),
             Entry::Icon(6, word("wallpapers").into(), crate::icons::WALLPAPER),
             Entry::Icon(12, word("live_wallpaper").into(), crate::icons::WALLPAPER),
-            Entry::Icon(8, word("norbanner_settings").into(), crate::icons::SETTINGS),
+            Entry::Icon(8, word("argentwin_settings").into(), crate::icons::SETTINGS),
         ];
         // With more than one arrangement of screens saved: copy this one.
         let mut entries = entries;

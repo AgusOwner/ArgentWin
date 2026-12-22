@@ -1,4 +1,4 @@
-//! Norbanner settings: a separate process that exists only while its window is
+//! ArgentWin settings: a separate process that exists only while its window is
 //! open. It edits `shell.json` and tells the running shell to reload it.
 //!
 //! With `--update` it opens no window: the shell starts it that way once a
@@ -20,31 +20,31 @@ use std::{
     time::Duration,
 };
 
-use norbanner_config::Config;
-use norbanner_shell::{autostart, launcher, shell_link};
+use argentwin_config::Config;
+use argentwin_shell::{autostart, launcher, shell_link};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindowBuilder, WindowEvent, window::Color};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// The shell is installed next to this app.
 fn shell_exe() -> io::Result<PathBuf> {
-    Ok(env::current_exe()?.with_file_name("norbanner.exe"))
+    Ok(env::current_exe()?.with_file_name("argentwin.exe"))
 }
 
 #[tauri::command]
 fn get_config() -> Result<Config, String> {
-    read_config(&norbanner_config::default_path())
+    read_config(&argentwin_config::default_path())
 }
 
 fn read_config(path: &Path) -> Result<Config, String> {
-    let (config, error) = norbanner_config::load_or_default(path);
+    let (config, error) = argentwin_config::load_or_default(path);
     match error {
         Some(error) => Err(error.to_string()),
         None => Ok(config),
     }
 }
 
-/// The defaults live in `norbanner-config`; the window asks for them to reset.
+/// The defaults live in `argentwin-config`; the window asks for them to reset.
 #[tauri::command]
 fn default_config() -> Config {
     Config::default()
@@ -54,7 +54,7 @@ fn default_config() -> Config {
 #[tauri::command]
 async fn set_config(patch: serde_json::Value) -> Result<Config, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let config = norbanner_config::patch(&norbanner_config::default_path(), patch)
+        let config = argentwin_config::patch(&argentwin_config::default_path(), patch)
             .map_err(|error| error.to_string())?;
         shell_link::notify_config_changed();
         Ok(config)
@@ -74,7 +74,7 @@ struct WindowsPreferences {
 #[tauri::command]
 fn windows_preferences() -> WindowsPreferences {
     WindowsPreferences {
-        animations: norbanner_shell::system::animations_enabled(),
+        animations: argentwin_shell::system::animations_enabled(),
     }
 }
 
@@ -82,7 +82,7 @@ fn windows_preferences() -> WindowsPreferences {
 /// Windows 11, "Show animations in Windows" on Windows 10.
 #[tauri::command]
 fn open_animation_settings() -> Result<(), String> {
-    let page = if norbanner_shell::system::is_windows_11() {
+    let page = if argentwin_shell::system::is_windows_11() {
         "ms-settings:easeofaccess-visualeffects"
     } else {
         "ms-settings:easeofaccess-display"
@@ -94,49 +94,49 @@ fn open_animation_settings() -> Result<(), String> {
 /// `#rrggbb` per role, so the window can preview (and wear) them.
 #[tauri::command]
 async fn scheme_preview(
-    theme: norbanner_config::ThemeConfig,
+    theme: argentwin_config::ThemeConfig,
     live: String,
 ) -> Result<std::collections::BTreeMap<String, String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        use norbanner_config::{Mode, SchemeSource};
+        use argentwin_config::{Mode, SchemeSource};
         use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
         // SAFETY: COM for this blocking worker thread only.
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         let source = match theme.source {
-            SchemeSource::Wallpaper => norbanner_shell::wallpaper::visible(&live)
+            SchemeSource::Wallpaper => argentwin_shell::wallpaper::visible(&live)
                 .iter()
-                .find_map(|path| norbanner_shell::wallpaper::pixels(path))
-                .and_then(|pixels| norbanner_theme::source_from_pixels(&pixels)),
-            SchemeSource::Accent => norbanner_shell::system::accent_color()
+                .find_map(|path| argentwin_shell::wallpaper::pixels(path))
+                .and_then(|pixels| argentwin_theme::source_from_pixels(&pixels)),
+            SchemeSource::Accent => argentwin_shell::system::accent_color()
                 .map(|[r, g, b]| (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)),
-            SchemeSource::Custom => norbanner_config::parse_hex(&theme.source_color),
+            SchemeSource::Custom => argentwin_config::parse_hex(&theme.source_color),
         }
-        .unwrap_or(norbanner_theme::DEFAULT_SOURCE);
+        .unwrap_or(argentwin_theme::DEFAULT_SOURCE);
         let dark = match theme.mode {
             Mode::Dark => true,
             Mode::Light => false,
-            Mode::System => !norbanner_shell::system::uses_light_theme(),
+            Mode::System => !argentwin_shell::system::uses_light_theme(),
         };
-        let variant = norbanner_theme::Variant::ALL
+        let variant = argentwin_theme::Variant::ALL
             .into_iter()
             .find(|v| v.id() == theme.variant)
             .unwrap_or_default();
         let custom = if theme.source == SchemeSource::Custom {
-            norbanner_theme::Custom {
-                primary: norbanner_config::parse_hex(&theme.source_color),
-                secondary: norbanner_config::parse_hex(&theme.custom_secondary),
-                tertiary: norbanner_config::parse_hex(&theme.custom_tertiary),
-                surface: norbanner_config::parse_hex(&theme.custom_surface),
-                text: norbanner_config::parse_hex(&theme.custom_text),
+            argentwin_theme::Custom {
+                primary: argentwin_config::parse_hex(&theme.source_color),
+                secondary: argentwin_config::parse_hex(&theme.custom_secondary),
+                tertiary: argentwin_config::parse_hex(&theme.custom_tertiary),
+                surface: argentwin_config::parse_hex(&theme.custom_surface),
+                text: argentwin_config::parse_hex(&theme.custom_text),
             }
         } else {
-            norbanner_theme::Custom::default()
+            argentwin_theme::Custom::default()
         };
-        let p = norbanner_theme::Theme::from_source(source, dark, variant)
+        let p = argentwin_theme::Theme::from_source(source, dark, variant)
             .customized(&custom)
             .palette;
         let roles = [
-            ("source", norbanner_theme::Color::from_u32(source)),
+            ("source", argentwin_theme::Color::from_u32(source)),
             ("primary", p.primary),
             ("onPrimary", p.on_primary),
             ("primaryContainer", p.primary_container),
@@ -172,7 +172,7 @@ async fn get_autostart() -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || {
         Ok(
             autostart::enabled_for(&shell.to_string_lossy()).unwrap_or_else(|error| {
-                norbanner_shell::log::line(&format!(
+                argentwin_shell::log::line(&format!(
                     "no se pudo consultar el inicio automático: {error}"
                 ));
                 // The cached choice still lets Settings open if the scheduler
@@ -236,7 +236,7 @@ struct Progress {
     total: Option<u64>,
 }
 
-const RELEASES: &str = "https://github.com/NobodyNot543/Norbanner/releases/";
+const RELEASES: &str = "https://github.com/AgusOwner/ArgentWin/releases/";
 
 /// The update manifest is not signed (only the installer is), so the only
 /// link it may open is a release page of this repository.
@@ -257,14 +257,14 @@ fn open_release_notes(url: String) -> Result<(), String> {
 fn edit_desktop() -> Result<(), String> {
     match shell_link::send("desktop edit on") {
         Some(1) => Ok(()),
-        _ => Err("Norbanner is not running".into()),
+        _ => Err("ArgentWin is not running".into()),
     }
 }
 
 #[tauri::command]
 fn claude_status_command() -> Result<String, String> {
     shell_exe()
-        .map(|shell| norbanner_config::quota::status_command(&shell))
+        .map(|shell| argentwin_config::quota::status_command(&shell))
         .map_err(|error| error.to_string())
 }
 
@@ -272,7 +272,7 @@ fn claude_status_command() -> Result<String, String> {
 #[tauri::command]
 async fn open_repository() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| {
-        launcher::open("https://github.com/NobodyNot543/Norbanner")
+        launcher::open("https://github.com/AgusOwner/ArgentWin")
             .map_err(|error| error.to_string())
     })
     .await
@@ -288,9 +288,9 @@ async fn wallpaper_preview() -> Option<String> {
         // SAFETY: COM for this blocking worker thread only.
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         let live = get_config().unwrap_or_default().desktop.live_wallpaper;
-        let image = norbanner_shell::wallpaper::visible(&live)
+        let image = argentwin_shell::wallpaper::visible(&live)
             .iter()
-            .find_map(|path| norbanner_shell::wallpaper::preview(path, 384))?;
+            .find_map(|path| argentwin_shell::wallpaper::preview(path, 384))?;
         let mut rgba = image.bgra;
         for pixel in rgba.as_chunks_mut::<4>().0 {
             // Wallpaper decodes are opaque in normal use. Unpremultiply when
@@ -346,15 +346,15 @@ const ANIMATIONS: &str = "*.gif;*.mp4;*.m4v;*.webm;*.mkv;*.mov;*.wmv;*.avi";
 async fn pick_wallpaper(window: tauri::WebviewWindow, filter: String) -> Option<PickedWallpaper> {
     let patterns = format!("*.jpg;*.jpeg;*.jfif;*.png;*.bmp;*.webp;{ANIMATIONS}");
     let path = pick(window, Some((filter, patterns))).await?;
-    let moves = norbanner_shell::wallpaper::media(Path::new(&path))?.moves();
+    let moves = argentwin_shell::wallpaper::media(Path::new(&path))?.moves();
     Some(PickedWallpaper { path, moves })
 }
 
 #[tauri::command]
 async fn pick_animation(window: tauri::WebviewWindow, filter: String) -> Option<String> {
     let path = pick(window, Some((filter, ANIMATIONS.into()))).await?;
-    norbanner_shell::wallpaper::media(Path::new(&path))
-        .is_some_and(norbanner_shell::wallpaper::Media::moves)
+    argentwin_shell::wallpaper::media(Path::new(&path))
+        .is_some_and(argentwin_shell::wallpaper::Media::moves)
         .then_some(path)
 }
 
@@ -392,7 +392,7 @@ struct WallpaperFolder {
 #[tauri::command]
 async fn wallpaper_folder(configured: String) -> Result<WallpaperFolder, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        use norbanner_shell::wallpaper::{self, Folder};
+        use argentwin_shell::wallpaper::{self, Folder};
         let folder = wallpaper::folder(&configured);
         let count = folder.path().map_or(0, |path| wallpaper::list(path).len());
         let (kind, path) = match folder {
@@ -571,7 +571,7 @@ async fn install_now(app: AppHandle) {
                 )
                 .await;
             if let Err(error) = result {
-                eprintln!("norbanner-settings: actualización: {error}");
+                eprintln!("argentwin-settings: actualización: {error}");
                 tell("failed");
             }
         }
@@ -588,7 +588,7 @@ async fn update_in_background(app: AppHandle) {
     let config = match get_config() {
         Ok(config) => config,
         Err(error) => {
-            eprintln!("norbanner-settings: could not read the configuration: {error}");
+            eprintln!("argentwin-settings: could not read the configuration: {error}");
             app.exit(0);
             return;
         }
@@ -610,7 +610,7 @@ async fn update_in_background(app: AppHandle) {
     match found.filter(|_| !window_opened()) {
         Some(update) if config.general.auto_update => {
             if let Err(error) = update.download_and_install(|_, _| {}, || {}).await {
-                eprintln!("norbanner-settings: actualización: {error}");
+                eprintln!("argentwin-settings: actualización: {error}");
             }
         }
         Some(update) => {
@@ -637,9 +637,9 @@ fn show_window(app: &AppHandle) {
     // Until the page is there, no flash of the other theme's colour.
     let mode = get_config().unwrap_or_default().theme.mode;
     let light = match mode {
-        norbanner_config::Mode::Light => true,
-        norbanner_config::Mode::Dark => false,
-        norbanner_config::Mode::System => norbanner_shell::system::uses_light_theme(),
+        argentwin_config::Mode::Light => true,
+        argentwin_config::Mode::Dark => false,
+        argentwin_config::Mode::System => argentwin_shell::system::uses_light_theme(),
     };
     let blank = if light {
         Color(250, 248, 255, 255)
@@ -649,7 +649,7 @@ fn show_window(app: &AppHandle) {
     if let Err(error) = WebviewWindowBuilder::from_config(app, config)
         .and_then(|window| window.background_color(blank).build())
     {
-        eprintln!("norbanner-settings: {error}");
+        eprintln!("argentwin-settings: {error}");
     }
 }
 
@@ -690,7 +690,7 @@ fn main() {
         && !shell_link::is_running()
         && let Err(error) = shell_exe().and_then(|shell| Command::new(shell).spawn())
     {
-        eprintln!("norbanner-settings: could not start the shell: {error}");
+        eprintln!("argentwin-settings: could not start the shell: {error}");
     }
     let result = tauri::Builder::default()
         // First, so a second launch exits before doing anything else.
@@ -762,7 +762,7 @@ fn main() {
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {
-        eprintln!("norbanner-settings: {error}");
+        eprintln!("argentwin-settings: {error}");
     }
 }
 
@@ -774,7 +774,7 @@ mod tests {
     #[test]
     fn malformed_config_is_reported() {
         let path = env::temp_dir().join(format!(
-            "norbanner-settings-config-{}.json",
+            "argentwin-settings-config-{}.json",
             std::process::id()
         ));
         assert!(fs::write(&path, "{").is_ok());

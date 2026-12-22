@@ -1,5 +1,5 @@
 //! Notes kept apart from the widgets that show them, so removing a notes
-//! widget loses nothing: every note lives in `%APPDATA%\Norbanner\notes\
+//! widget loses nothing: every note lives in `%APPDATA%\ArgentWin\notes\
 //! notes.json` until it is deleted on purpose, and any notes widget can
 //! open any of them again.
 
@@ -40,7 +40,7 @@ fn now() -> u64 {
 impl Notes {
     /// The folder the notes are kept in.
     pub fn folder() -> PathBuf {
-        norbanner_config::data_dir().join("notes")
+        argentwin_config::data_dir().join("notes")
     }
 
     fn file() -> PathBuf {

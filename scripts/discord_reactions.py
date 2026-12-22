@@ -1,4 +1,4 @@
-"""Acts on the admins' reactions in the Norbanner Discord server.
+"""Acts on the admins' reactions in the ArgentWin Discord server.
 
 Run every few minutes by .github/workflows/discord-reactions.yml. Only
 reactions from members with the Administrador role count.
@@ -39,7 +39,7 @@ import urllib.request
 DRY = '--dry-run' in sys.argv
 TOKEN = os.environ['DISCORD_BOT_TOKEN']
 GH_TOKEN = os.environ['GITHUB_TOKEN']
-REPO = os.environ.get('GITHUB_REPOSITORY', 'NobodyNot543/Norbanner')
+REPO = os.environ.get('GITHUB_REPOSITORY', 'AgusOwner/ArgentWin')
 
 GUILD = '1583338242122457121'
 ADMIN_ROLE = '1583347740283240581'
@@ -60,7 +60,7 @@ TEXT = {
         'approved': '✅ **Aprobado**: el equipo aprobó este reporte y Claude ya está trabajando en el arreglo: {url}\n'
                     'Te avisaremos aquí cuando esté resuelto.',
         'rejected': '❌ **No se hará**: el equipo revisó este reporte y decidió no hacerlo por ahora. ¡Gracias por tomarte el tiempo de reportarlo!',
-        'solved': '🎉 **¡Resuelto!** El arreglo ya está en el código de Norbanner y llegará con la próxima versión ({url}).',
+        'solved': '🎉 **¡Resuelto!** El arreglo ya está en el código de ArgentWin y llegará con la próxima versión ({url}).',
         'translation': '🌐 **Traducción**',
     },
     'en': {
@@ -68,7 +68,7 @@ TEXT = {
         'approved': '✅ **Approved**: the team approved this report and Claude is already working on a fix: {url}\n'
                     'We will let you know here once it is solved.',
         'rejected': "❌ **Won't be done**: the team reviewed this report and decided not to do it for now. Thanks for taking the time to report it!",
-        'solved': '🎉 **Solved!** The fix is now in Norbanner\'s code and will ship with the next version ({url}).',
+        'solved': '🎉 **Solved!** The fix is now in ArgentWin\'s code and will ship with the next version ({url}).',
         'translation': '🌐 **Translation**',
     },
 }
@@ -82,7 +82,7 @@ def request(url, method='GET', body=None, headers=None):
     data = json.dumps(body).encode() if body is not None else None
     for _ in range(5):
         req = urllib.request.Request(url, data=data, method=method, headers={
-            'Content-Type': 'application/json', 'User-Agent': 'NorbannerBot (github actions, 1.0)', **(headers or {})})
+            'Content-Type': 'application/json', 'User-Agent': 'ArgentWinBot (github actions, 1.0)', **(headers or {})})
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 txt = r.read()
@@ -231,7 +231,7 @@ def ensure_labels():
     have = {l['name'] for l in github('GET', '/labels?per_page=100')}
     for name, color, desc in [(LABEL_REVIEW, 'fbca04', 'El equipo lo está revisando (desde Discord)'),
                               (LABEL_CLAUDE, 'd97757', 'Claude está trabajando en el arreglo'),
-                              (LABEL_DISCORD, '5865f2', 'Reporte aprobado en el Discord de Norbanner')]:
+                              (LABEL_DISCORD, '5865f2', 'Reporte aprobado en el Discord de ArgentWin')]:
         if name not in have:
             github('POST', '/labels', {'name': name, 'color': color, 'description': desc})
 
@@ -434,7 +434,7 @@ def handle_github_channel():
         if CHECK in todo and is_pr:
             try:
                 github('PUT', f'/pulls/{number}/merge', {'merge_method': 'merge'})
-                say(GITHUB_CHANNEL, f'🟣 {name} **fusionado** en Norbanner.', msg['id'])
+                say(GITHUB_CHANNEL, f'🟣 {name} **fusionado** en ArgentWin.', msg['id'])
             except RuntimeError as e:
                 print('    merge failed:', e)
                 reason = re.sub(r'^.*?"message":"([^"]+)".*$', r'\1', str(e))

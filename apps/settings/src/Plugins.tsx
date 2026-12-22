@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Card } from "./controls";
 import type { Texts } from "./i18n";
 
-/** Mirrors `norbanner_shell::plugins::Plugin`. */
+/** Mirrors `argentwin_shell::plugins::Plugin`. */
 export interface Plugin {
   id: string; name: string; description: string; github: boolean;
   version: string; latest: string; path: string;

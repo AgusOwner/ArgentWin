@@ -9,9 +9,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use norbanner_config::Config;
-use norbanner_core::{calc, fuzzy, geom::Rect, sdf::Blob};
-use norbanner_shell::{apps::App, desktop_items, session, wallpaper::Folder};
+use argentwin_config::Config;
+use argentwin_core::{calc, fuzzy, geom::Rect, sdf::Blob};
+use argentwin_shell::{apps::App, desktop_items, session, wallpaper::Folder};
 
 use super::{
     categories::{self, Category},
@@ -129,7 +129,7 @@ pub const CATEGORY_COLUMNS: usize = 6;
 /// Help files, manuals, uninstallers and websites Start lists beside the
 /// apps they belong to.
 fn is_helper(name: &str) -> bool {
-    let name = norbanner_core::fuzzy::fold(name);
+    let name = argentwin_core::fuzzy::fold(name);
     [
         "help",
         "ayuda",
@@ -195,7 +195,7 @@ fn is_well_known(id: &str) -> bool {
 const MOST_USED: usize = 5;
 
 fn usage_path() -> std::path::PathBuf {
-    norbanner_config::data_dir().join("launches.json")
+    argentwin_config::data_dir().join("launches.json")
 }
 
 fn command(name: &str, desc: &str, glyph: char, kind: Kind) -> Item {
@@ -660,7 +660,7 @@ const ENDING: u8 = 6;
 fn catalogue(config: &Config) -> Vec<Item> {
     use crate::actions::Desk;
     let s = text();
-    let folder = norbanner_shell::wallpaper::folder(&config.paths.wallpaper_dir);
+    let folder = argentwin_shell::wallpaper::folder(&config.paths.wallpaper_dir);
     // Says whether the wallpapers folder has been chosen.
     let wallpapers = match &folder {
         Folder::Chosen(path) => word("wall_folder_is").replace("{}", &path.to_string_lossy()),
@@ -950,7 +950,7 @@ fn commands(rest: &str, config: &Config) -> Vec<Item> {
             }];
         }
         (name, Some(argument)) if name == "variant" => {
-            return norbanner_theme::Variant::ALL
+            return argentwin_theme::Variant::ALL
                 .iter()
                 .filter(|v| {
                     fuzzy::score(&fuzzy::fold(argument.trim()), &fuzzy::fold(v.id())).is_some()
@@ -1908,7 +1908,7 @@ mod tests {
 
     #[test]
     fn the_gallery_scrolls_past_its_first_rows() -> std::io::Result<()> {
-        let dir = std::env::temp_dir().join(format!("norbanner-gallery-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argentwin-gallery-{}", std::process::id()));
         std::fs::create_dir_all(&dir)?;
         for n in 0..23 {
             std::fs::write(dir.join(format!("wall-{n:02}.png")), b"x")?;

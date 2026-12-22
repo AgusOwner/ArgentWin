@@ -4,9 +4,9 @@
 
 use std::f32::consts::PI;
 
-use norbanner_config::Widget;
-use norbanner_core::geom::Rect;
-use norbanner_theme::Color;
+use argentwin_config::Widget;
+use argentwin_core::geom::Rect;
+use argentwin_theme::Color;
 
 use crate::{render::gel, ui::Ui};
 

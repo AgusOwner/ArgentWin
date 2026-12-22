@@ -12,7 +12,7 @@ use std::{
     sync::Arc,
 };
 
-use norbanner_shell::icons::IconImage;
+use argentwin_shell::icons::IconImage;
 
 /// How many files it holds; the oldest leaves first.
 const MOST: usize = 60;
@@ -33,7 +33,7 @@ pub struct Shelf {
 
 impl Shelf {
     fn folder() -> PathBuf {
-        norbanner_config::data_dir().join("shelf")
+        argentwin_config::data_dir().join("shelf")
     }
 
     fn file() -> PathBuf {

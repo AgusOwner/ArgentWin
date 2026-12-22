@@ -7,9 +7,9 @@ use std::{
     time::Instant,
 };
 
-use norbanner_config::FenceSetting;
-use norbanner_core::geom::Rect;
-use norbanner_shell::desktop_items;
+use argentwin_config::FenceSetting;
+use argentwin_core::geom::Rect;
+use argentwin_shell::desktop_items;
 use windows::Win32::{
     System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx},
     UI::Input::KeyboardAndMouse::{GetDoubleClickTime, GetKeyState, VK_CONTROL},

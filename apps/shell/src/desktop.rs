@@ -1,4 +1,4 @@
-//! Norbanner's desktop: one window per screen holding the widgets, kept
+//! ArgentWin's desktop: one window per screen holding the widgets, kept
 //! just in front of Windows' own desktop (wallpaper and icons) and behind
 //! every application.
 //!
@@ -13,7 +13,7 @@ use std::{
 };
 
 use anyhow::Result;
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 use windows::{
     Win32::{
         Foundation::{COLORREF, HWND, LPARAM, POINT, RECT},
@@ -126,7 +126,7 @@ impl DesktopLayer {
                     | WS_EX_LAYERED
                     | WS_EX_TRANSPARENT,
                 crate::screen::CLASS,
-                w!("Norbanner Desktop"),
+                w!("ArgentWin Desktop"),
                 WS_POPUP,
                 rect.left,
                 rect.top,
@@ -251,7 +251,7 @@ impl DesktopLayer {
             if count > FIGHT_MOVES {
                 self.low_paused.set(Some(now + FIGHT_PAUSE));
                 self.low_moves.set((None, 0));
-                norbanner_shell::log::line(
+                argentwin_shell::log::line(
                     "desktop: another program keeps moving the desktop windows (a wallpaper program?); pausing for 10 s",
                 );
                 return;
@@ -390,7 +390,7 @@ impl DesktopLayer {
         if changed {
             // Widgets stop updating while covered: say by what, so a false
             // cover can be told from the log.
-            norbanner_shell::log::line(&if search.covered {
+            argentwin_shell::log::line(&if search.covered {
                 format!(
                     "desktop: covered by a `{}` window; widgets pause",
                     search.by
@@ -612,9 +612,9 @@ fn class_of(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buffer[..len.max(0) as usize])
 }
 
-/// Marks Windows' icon view as hidden by Norbanner, across processes: only
+/// Marks Windows' icon view as hidden by ArgentWin, across processes: only
 /// a view hidden here is shown again, never one the user hid.
-const HIDDEN_MARK: windows::core::PCWSTR = w!("Norbanner.HidDesktopIcons");
+const HIDDEN_MARK: windows::core::PCWSTR = w!("ArgentWin.HidDesktopIcons");
 
 /// Windows' own desktop icons: its list view, inside the desktop host.
 fn windows_icon_view() -> Option<HWND> {
@@ -626,9 +626,9 @@ fn windows_icon_view() -> Option<HWND> {
     }
 }
 
-/// Hides Windows' own desktop icons while Norbanner's desktop shows its
+/// Hides Windows' own desktop icons while ArgentWin's desktop shows its
 /// own (`hidden`), or shows them again: two copies otherwise, Windows' ones
-/// showing through wherever Norbanner's layer is not in front of them.
+/// showing through wherever ArgentWin's layer is not in front of them.
 /// Windows does not keep this: Explorer shows them again when it restarts.
 pub fn hide_windows_icons(hidden: bool) {
     let Some(list) = windows_icon_view() else {

@@ -9,13 +9,13 @@
 use std::time::Instant;
 
 use anyhow::Result;
-use norbanner_config::{Config, Side};
-use norbanner_core::{
+use argentwin_config::{Config, Side};
+use argentwin_core::{
     anim::{Anim, Curve},
     geom::Rect,
     sdf::{Blob, Scene},
 };
-use norbanner_theme::{Color, Palette};
+use argentwin_theme::{Color, Palette};
 use windows::{
     Win32::{
         Foundation::{COLORREF, HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM},
@@ -62,7 +62,7 @@ use crate::{
     ui::{Ctx, Hit, HitKind, Ui},
 };
 
-pub(crate) const CLASS: windows::core::PCWSTR = w!("NorbannerShellSurface");
+pub(crate) const CLASS: windows::core::PCWSTR = w!("ArgentWinShellSurface");
 /// Not in `WindowsAndMessaging` (it lives with the common controls).
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
@@ -74,7 +74,7 @@ fn not_a_full_screen_app(hwnd: HWND) {
     // SAFETY: Sets a property on our own window; Windows drops it with the
     // window.
     if let Err(e) = unsafe { SetPropW(hwnd, w!("NonRudeHWND"), Some(HANDLE(1 as _))) } {
-        eprintln!("norbanner: the shell may count as a full-screen app: {e}");
+        eprintln!("argentwin: the shell may count as a full-screen app: {e}");
     }
 }
 
@@ -246,7 +246,7 @@ pub struct LaunchDrag {
 }
 
 /// A file pressed on the dashboard's shelf: moved a little, it is dragged
-/// out of Norbanner.
+/// out of ArgentWin.
 #[derive(Clone, Debug)]
 pub struct ShelfDrag {
     pub path: std::path::PathBuf,
@@ -398,14 +398,14 @@ impl Screen {
     /// Whether a point (logical) is over the bar's edge strip, where a
     /// dragged app is pinned. A bar that slides away still takes drops on
     /// its edge.
-    pub fn over_bar(&self, x: f32, y: f32, side: norbanner_config::Side) -> bool {
+    pub fn over_bar(&self, x: f32, y: f32, side: argentwin_config::Side) -> bool {
         let (w, h) = self.placements.size;
         let depth = self.placements.bar_width.max(32.0);
         match side {
-            norbanner_config::Side::Left => x < depth,
-            norbanner_config::Side::Right => x > w - depth,
-            norbanner_config::Side::Top => y < depth,
-            norbanner_config::Side::Bottom => y > h - depth,
+            argentwin_config::Side::Left => x < depth,
+            argentwin_config::Side::Right => x > w - depth,
+            argentwin_config::Side::Top => y < depth,
+            argentwin_config::Side::Bottom => y > h - depth,
         }
     }
 
@@ -461,7 +461,7 @@ impl Screen {
                     | WS_EX_LAYERED
                     | WS_EX_TRANSPARENT,
                 CLASS,
-                w!("Norbanner"),
+                w!("ArgentWin"),
                 WS_POPUP,
                 rect.left,
                 rect.top,
@@ -664,7 +664,7 @@ impl Screen {
     }
 
     /// Whether logical `(x, y)` is on the bare frame (see
-    /// [`norbanner_core::sdf::Scene::on_bare_frame`]).
+    /// [`argentwin_core::sdf::Scene::on_bare_frame`]).
     pub fn scene_bare_frame(&self, x: f32, y: f32) -> bool {
         !self.covered
             && self.scene.on_bare_frame(x, y)
@@ -1298,7 +1298,7 @@ impl Screen {
                 palette.outline_variant.fade(0.0)
             },
             outline_width: (1.5 * s).max(1.0),
-            neon: norbanner_theme::Color::rgba(0.0, 0.0, 0.0, 0.0),
+            neon: argentwin_theme::Color::rgba(0.0, 0.0, 0.0, 0.0),
             neon_width: 0.0,
             neon_reach: 0.0,
             filled: self.filled,
@@ -1622,7 +1622,7 @@ impl Screen {
         if self.see_live.is_some() {
             self.behind = None;
         } else if self.behind.is_none() {
-            self.behind = norbanner_shell::wallpaper::snapshot(self.rect)
+            self.behind = argentwin_shell::wallpaper::snapshot(self.rect)
                 .and_then(|image| gpu.picture(&image, image.width, image.height));
         }
     }
@@ -1825,7 +1825,7 @@ mod tests {
             let hwnd = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 w!("Static"),
-                w!("NorbannerTest"),
+                w!("ArgentWinTest"),
                 WS_POPUP,
                 0,
                 0,

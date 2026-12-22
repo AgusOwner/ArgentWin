@@ -117,7 +117,7 @@ fn read_and_remove(taken: &Taken) -> std::io::Result<(String, Vec<u8>)> {
 fn a_picture_from_a_browser_becomes_a_file() -> anyhow::Result<()> {
     start()?;
     let jpg = b"\xff\xd8\xff\xe0 picture";
-    let mut parts = described("..\\norbanner prueba: gato.jpg", jpg);
+    let mut parts = described("..\\argentwin prueba: gato.jpg", jpg);
     parts.push(page("<img src=\"https://a.b/gato.jpg\">"));
     parts.push((CF_UNICODETEXT.0, -1, wide("https://a.b/gato.jpg")));
     let data: IDataObject = Dragged(parts).into();
@@ -127,7 +127,7 @@ fn a_picture_from_a_browser_becomes_a_file() -> anyhow::Result<()> {
     let zone = format!("{}:Zone.Identifier", taken.files[0].display());
     assert!(fs::read_to_string(zone)?.contains("ZoneId=3"));
     let (name, bytes) = read_and_remove(&taken)?;
-    assert_eq!(name, ".._norbanner prueba_ gato.jpg");
+    assert_eq!(name, ".._argentwin prueba_ gato.jpg");
     assert_eq!(bytes, jpg);
     Ok(())
 }
@@ -135,7 +135,7 @@ fn a_picture_from_a_browser_becomes_a_file() -> anyhow::Result<()> {
 #[test]
 fn a_picture_that_is_a_link_is_the_picture_not_the_link() -> anyhow::Result<()> {
     start()?;
-    let mut parts = described("norbanner prueba enlace.url", b"[InternetShortcut]");
+    let mut parts = described("argentwin prueba enlace.url", b"[InternetShortcut]");
     parts.push(page(
         "<a href=\"https://a.b/x\"><img alt=\"a\" src=\"https://a.b/i?w=1&amp;h=2\"></a>",
     ));
@@ -159,7 +159,7 @@ fn copied_pixels_become_a_png() -> anyhow::Result<()> {
     let (name, bytes) = read_and_remove(&taken)?;
     assert!(name.ends_with(".png"));
     assert_eq!(picture_kind(&bytes), Some("png"));
-    let image = norbanner_shell::imagery::decode(&bytes, 16, 100);
+    let image = argentwin_shell::imagery::decode(&bytes, 16, 100);
     assert_eq!(
         image.map(|i| (i.width, i.height, i.bgra)),
         Some((2, 1, vec![0, 0, 255, 255, 255, 0, 0, 255]))
@@ -170,13 +170,13 @@ fn copied_pixels_become_a_png() -> anyhow::Result<()> {
 #[test]
 fn text_becomes_a_note() -> anyhow::Result<()> {
     start()?;
-    let text = "Norbanner prueba: ñandú\r\nsegunda";
+    let text = "ArgentWin prueba: ñandú\r\nsegunda";
     let parts = vec![
-        page("<b>Norbanner</b> prueba"),
+        page("<b>ArgentWin</b> prueba"),
         (CF_UNICODETEXT.0, -1, wide(text)),
     ];
     let (name, bytes) = read_and_remove(&take(&Dragged(parts).into()))?;
-    assert_eq!(name, "Norbanner prueba_ ñandú.txt");
+    assert_eq!(name, "ArgentWin prueba_ ñandú.txt");
     assert_eq!(bytes, text.as_bytes());
     let none: IDataObject = Dragged(Vec::new()).into();
     assert!(!holds_any(&none) && take(&none).is_empty());

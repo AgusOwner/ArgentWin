@@ -1,9 +1,9 @@
-"""Draws the Norbanner icon: a glass lotus on a purple-to-orange squircle.
+"""Draws the ArgentWin icon: a glass lotus on a purple-to-orange squircle.
 
 Everything is vector-defined, edges get analytic anti-aliasing, and the
 result is rendered at 2x and downsampled, so edges are crisp and the area outside the squircle is fully transparent (no halo).
 
-Writes assets/brand/norbanner-1024.png and assets/brand/norbanner.ico, and copies the
+Writes assets/brand/argentwin-1024.png and assets/brand/argentwin.ico, and copies the
 .ico to the Settings app. Run scripts/icon_preview.py afterwards.
 
 Usage: python scripts/make_icon.py
@@ -160,16 +160,16 @@ def main() -> None:
     medium = draw(stroke=13 / 1024, petal_boost=0.07)
     bold = draw(stroke=22 / 1024, petal_boost=0.14)
 
-    shrink(fine, 1024).save(BRAND / "norbanner-1024.png", optimize=True)
+    shrink(fine, 1024).save(BRAND / "argentwin-1024.png", optimize=True)
     frames = [shrink(variant(size, fine, medium, bold), size) for size in ICO_SIZES]
     frames[-1].save(
-        BRAND / "norbanner.ico",
+        BRAND / "argentwin.ico",
         sizes=[(s, s) for s in ICO_SIZES],
         append_images=frames[:-1],
         bitmap_format="png",
     )
-    shutil.copyfile(BRAND / "norbanner.ico", SETTINGS_ICON)
-    print("wrote norbanner-1024.png, norbanner.ico and the Settings icon")
+    shutil.copyfile(BRAND / "argentwin.ico", SETTINGS_ICON)
+    print("wrote argentwin-1024.png, argentwin.ico and the Settings icon")
 
 
 if __name__ == "__main__":

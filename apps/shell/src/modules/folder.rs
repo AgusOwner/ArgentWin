@@ -2,7 +2,7 @@
 //! large icons on soft tiles with their names, opened beside the group's
 //! tile. The apps the bar has no room for come out as a second, thin bar.
 
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 
 use crate::{
     actions::Action,
@@ -91,7 +91,7 @@ fn plain_name(name: &str) -> &str {
     }
 }
 
-pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&norbanner_config::BarFolder>) {
+pub fn draw(ui: &mut Ui, rect: Rect, folder: Option<&argentwin_config::BarFolder>) {
     let Some(folder) = folder else { return };
     let t = *ui.t;
     let pal = *ui.pal;
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn the_second_bar_is_always_a_single_line_that_fits() {
-        let config = norbanner_config::Config::default();
+        let config = argentwin_config::Config::default();
         let tokens = crate::tokens::Tokens::for_scale(&config, 1.0);
         let state = crate::state::SystemState::default();
         let ctx = Ctx {

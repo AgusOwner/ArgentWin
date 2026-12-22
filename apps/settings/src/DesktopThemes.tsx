@@ -12,7 +12,7 @@ function w(kind: string, style: string, x: number, y: number, width: number, hei
 
 type Preset = { id: string; variant: VariantId; theme: Omit<DeskTheme, "name"> };
 
-/** Arrangements that ship with Norbanner, named by `presetName`. Each one
+/** Arrangements that ship with ArgentWin, named by `presetName`. Each one
  * also sets the shell's colour scheme variant, so the whole look changes. */
 const PRESETS: Preset[] = [
   {

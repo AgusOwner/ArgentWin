@@ -1,4 +1,4 @@
-//! Watchdog process: a minimal second `norbanner.exe` that waits for the shell
+//! Watchdog process: a minimal second `argentwin.exe` that waits for the shell
 //! to exit (normally, after a failure, or via End Task) and then restores the
 //! Windows taskbar and the work area. Explicit recovery requests also replace that instance,
 //! after a bounded graceful close and restoration of the desktop. So does a
@@ -12,7 +12,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use norbanner_shell::{power, shell_link::WINDOW_CLASS as DOCK_WINDOW_CLASS, taskbar, workarea};
+use argentwin_shell::{power, shell_link::WINDOW_CLASS as DOCK_WINDOW_CLASS, taskbar, workarea};
 use windows::{
     Win32::{
         Foundation::{HANDLE, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM},
@@ -46,15 +46,15 @@ const SHORT_LIFE: Duration = Duration::from_secs(60);
 const MOST_RESTARTS: u32 = 5;
 
 fn recovery_event(pid: u32) -> HSTRING {
-    HSTRING::from(format!("Local\\Norbanner.Recover.{pid}"))
+    HSTRING::from(format!("Local\\ArgentWin.Recover.{pid}"))
 }
 
 fn ready_event(pid: u32) -> HSTRING {
-    HSTRING::from(format!("Local\\Norbanner.GuardReady.{pid}"))
+    HSTRING::from(format!("Local\\ArgentWin.GuardReady.{pid}"))
 }
 
 fn farewell_event(pid: u32) -> HSTRING {
-    HSTRING::from(format!("Local\\Norbanner.Farewell.{pid}"))
+    HSTRING::from(format!("Local\\ArgentWin.Farewell.{pid}"))
 }
 
 pub struct Channels {
@@ -88,7 +88,7 @@ pub fn request_restart(pid: u32) -> Result<()> {
         // covers device creation failing before the child guard has started.
         anyhow::ensure!(
             WaitForSingleObject(*ready, 2_000) == WAIT_OBJECT_0,
-            "el guardián de Norbanner no confirmó que esté preparado"
+            "el guardián de ArgentWin no confirmó que esté preparado"
         );
         let event = Owned::new(OpenEventW(EVENT_MODIFY_STATE, false, &recovery_event(pid))?);
         SetEvent(*event)?;
@@ -106,15 +106,15 @@ pub fn recover_existing() -> Result<()> {
             unsafe {
                 GetWindowThreadProcessId(window, Some(&mut pid));
             }
-            request_restart(pid).context("no se pudo recuperar la instancia de Norbanner")?;
-            norbanner_shell::log::line(
+            request_restart(pid).context("no se pudo recuperar la instancia de ArgentWin")?;
+            argentwin_shell::log::line(
                 "segunda apertura: se solicita recuperar la instancia existente",
             );
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    anyhow::bail!("Norbanner aún está iniciándose o cerrándose; vuelve a abrirlo en unos segundos")
+    anyhow::bail!("ArgentWin aún está iniciándose o cerrándose; vuelve a abrirlo en unos segundos")
 }
 
 #[derive(Default)]
@@ -167,7 +167,7 @@ pub fn spawn(attempt: u32) -> Result<Channels> {
             &farewell_event(std::process::id()),
         )?)
     };
-    let exe = env::current_exe().context("no se pudo localizar norbanner.exe")?;
+    let exe = env::current_exe().context("no se pudo localizar argentwin.exe")?;
     Command::new(exe)
         .args([FLAG, &std::process::id().to_string(), &attempt.to_string()])
         .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
@@ -191,7 +191,7 @@ pub fn run(pid: u32, attempt: u32) -> Result<()> {
     let process = match unsafe { OpenProcess(access, false, pid) } {
         Ok(process) => unsafe { Owned::new(process) },
         Err(error) => {
-            eprintln!("norbanner: el guardián no pudo abrir el dock: {error}");
+            eprintln!("argentwin: el guardián no pudo abrir el dock: {error}");
             restore_desktop();
             return Ok(());
         }
@@ -224,7 +224,7 @@ pub fn run(pid: u32, attempt: u32) -> Result<()> {
     let restart = match watch(pid, *process, *recovery, *farewell) {
         Ok(restart) => restart,
         Err(error) => {
-            norbanner_shell::log::line(&format!("no se pudo supervisar Norbanner: {error:#}"));
+            argentwin_shell::log::line(&format!("no se pudo supervisar ArgentWin: {error:#}"));
             false
         }
     };
@@ -234,7 +234,7 @@ pub fn run(pid: u32, attempt: u32) -> Result<()> {
     drop(process);
     let next = next_attempt(attempt, began.elapsed());
     if restart && next.is_none() {
-        norbanner_shell::log::line("Norbanner keeps failing as it starts; it is left closed");
+        argentwin_shell::log::line("ArgentWin keeps failing as it starts; it is left closed");
     }
     // Never race the previous instance's mutex or the old guard's restoration.
     // A logoff/shutdown must not start a replacement during session teardown.
@@ -242,17 +242,17 @@ pub fn run(pid: u32, attempt: u32) -> Result<()> {
         && let Some(next) = next
         && unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } == 0
     {
-        let exe = env::current_exe().context("no se pudo localizar norbanner.exe")?;
+        let exe = env::current_exe().context("no se pudo localizar argentwin.exe")?;
         Command::new(exe)
             .args([crate::RECOVERED_FLAG, &next.to_string()])
             // The guard runs at IDLE priority; the replacement UI must not
             // inherit it or its animations/startup would be starved under load.
             .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | NORMAL_PRIORITY_CLASS.0)
             .spawn()
-            .context("no se pudo reiniciar Norbanner tras recuperar el escritorio")?;
-        norbanner_shell::log::line("escritorio recuperado; se inicia una interfaz gráfica nueva");
+            .context("no se pudo reiniciar ArgentWin tras recuperar el escritorio")?;
+        argentwin_shell::log::line("escritorio recuperado; se inicia una interfaz gráfica nueva");
     }
-    norbanner_shell::log::flush();
+    argentwin_shell::log::flush();
     Ok(())
 }
 
@@ -287,7 +287,7 @@ fn crashed(process: HANDLE, farewell: HANDLE) -> bool {
     .then(|| is_crash(code))
     .is_some_and(|crash| {
         if crash {
-            norbanner_shell::log::line(&format!("the shell crashed (0x{code:08X})"));
+            argentwin_shell::log::line(&format!("the shell crashed (0x{code:08X})"));
         }
         crash
     })
@@ -306,14 +306,14 @@ fn watch(pid: u32, process: HANDLE, recovery: HANDLE, farewell: HANDLE) -> Resul
             return Ok(asked || crashed(process, farewell));
         }
         if wait.0 == WAIT_OBJECT_0.0 + 1 {
-            norbanner_shell::log::line("recuperación solicitada; se cierra la instancia anterior");
+            argentwin_shell::log::line("recuperación solicitada; se cierra la instancia anterior");
             return stop_dock(pid, process, CLOSE_TIMEOUT_MS);
         }
         if wait != WAIT_TIMEOUT {
             anyhow::bail!("el guardián no pudo esperar al dock: {wait:?}");
         }
         if health.observe(ui_responds(pid)) {
-            norbanner_shell::log::line(
+            argentwin_shell::log::line(
                 "la interfaz dejó de responder; se restaura la barra de Windows",
             );
             // Keep monitoring this process. An unrelated hung app must not
@@ -337,8 +337,8 @@ fn stop_dock(pid: u32, process: HANDLE, timeout: u32) -> Result<bool> {
         match WaitForSingleObject(process, timeout) {
             WAIT_OBJECT_0 => Ok(true),
             WAIT_TIMEOUT => {
-                norbanner_shell::log::line(
-                    "cierre de recuperación agotó su plazo; se finaliza solo la instancia anterior de Norbanner",
+                argentwin_shell::log::line(
+                    "cierre de recuperación agotó su plazo; se finaliza solo la instancia anterior de ArgentWin",
                 );
                 if let Err(error) = TerminateProcess(process, 1)
                     && WaitForSingleObject(process, 0) != WAIT_OBJECT_0
@@ -384,7 +384,7 @@ fn restore_desktop() {
     taskbar::give_back_on_exit();
     // Windows' volume and brightness indicator, visible again.
     crate::flyouts::give_back();
-    // Windows' desktop icons, if Norbanner's desktop hid them.
+    // Windows' desktop icons, if ArgentWin's desktop hid them.
     crate::desktop::hide_windows_icons(false);
 }
 
@@ -400,7 +400,7 @@ mod tests {
             Ok(Self(
                 Command::new(env::current_exe()?)
                     .args(["--exact", "guard::tests::recovery_child", "--nocapture"])
-                    .env("NORBANNER_RECOVERY_TEST_CHILD", mode)
+                    .env("ARGENTWIN_RECOVERY_TEST_CHILD", mode)
                     .spawn()?,
             ))
         }
@@ -421,7 +421,7 @@ mod tests {
     fn recovery_child() {
         // Runs only in a dedicated child created by these tests, never the
         // user's shell or Explorer.
-        match env::var("NORBANNER_RECOVERY_TEST_CHILD").as_deref() {
+        match env::var("ARGENTWIN_RECOVERY_TEST_CHILD").as_deref() {
             Ok("blocked") => std::thread::sleep(Duration::from_secs(30)),
             // As a panic leaves it, without Windows' crash report.
             Ok("crash") => std::process::exit(0xC000_0409_u32 as i32),

@@ -11,7 +11,7 @@
 
 use std::time::{Duration, Instant};
 
-use norbanner_core::{anim::Curve, geom::Rect};
+use argentwin_core::{anim::Curve, geom::Rect};
 
 use crate::{
     actions::Action,
@@ -282,7 +282,7 @@ pub fn draw(ui: &mut Ui, rect: Rect) {
         // (The island already redraws for its wave while a song plays.)
         let fill = match (at, index) {
             (Some(at), Some(i)) => {
-                let started = norbanner_core::lyrics::words_at(line, at);
+                let started = argentwin_core::lyrics::words_at(line, at);
                 match started.checked_sub(1).map(|w| &line.words[w]) {
                     Some(word) => {
                         let next_line = view.lines.get(i + 1).map(|l| l.at);

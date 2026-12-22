@@ -1,5 +1,5 @@
 [package]
-name = "norbanner-settings"
+name = "argentwin-settings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,9 +11,9 @@ workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-norbanner-config.workspace = true
-norbanner-shell.workspace = true
-norbanner-theme.workspace = true
+argentwin-config.workspace = true
+argentwin-shell.workspace = true
+argentwin-theme.workspace = true
 serde.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-updater = "2"

@@ -3,7 +3,7 @@
 //! installer's own progress until it ends. If the installer fails, or asks
 //! something, its window comes back.
 //!
-//! `norbanner-splash.exe --demo` shows it without installing anything.
+//! `argentwin-splash.exe --demo` shows it without installing anything.
 
 #![windows_subsystem = "windows"]
 
@@ -266,14 +266,14 @@ impl Face {
                 lpfnWndProc: Some(window_proc),
                 hInstance: instance.into(),
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
-                lpszClassName: w!("NorbannerSplash"),
+                lpszClassName: w!("ArgentWinSplash"),
                 ..Default::default()
             };
             RegisterClassW(&class);
             let area = info.rcWork;
             let window = CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_APPWINDOW,
-                w!("NorbannerSplash"),
+                w!("ArgentWinSplash"),
                 title,
                 WS_POPUP,
                 (area.left + area.right - width) / 2,
@@ -342,7 +342,7 @@ impl Face {
 }
 
 fn run(mut installer: Option<Installer>) -> Result<()> {
-    let mut title = HSTRING::from("Norbanner");
+    let mut title = HSTRING::from("ArgentWin");
     if let Some(installer) = &installer {
         let mut text = [0; 128];
         // SAFETY: The buffer is as long as it says.
@@ -485,11 +485,11 @@ mod tests {
         assert!(matches!(installer.state(), State::Ended));
     }
 
-    /// Writes moments of it as raw BGRA to the folder in `NORBANNER_PREVIEW`.
+    /// Writes moments of it as raw BGRA to the folder in `ARGENTWIN_PREVIEW`.
     #[test]
-    #[ignore = "writes pictures; needs NORBANNER_PREVIEW"]
+    #[ignore = "writes pictures; needs ARGENTWIN_PREVIEW"]
     fn preview() -> std::result::Result<(), Box<dyn std::error::Error>> {
-        let folder = std::path::PathBuf::from(std::env::var("NORBANNER_PREVIEW")?);
+        let folder = std::path::PathBuf::from(std::env::var("ARGENTWIN_PREVIEW")?);
         // SAFETY: COM for this test thread.
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         for scale in [1.0, 1.5] {

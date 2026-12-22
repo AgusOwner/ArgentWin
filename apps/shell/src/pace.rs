@@ -74,7 +74,7 @@ pub fn watch() {
             let next = next(slow, load);
             if next != slow {
                 SLOW.store(next, Ordering::Relaxed);
-                norbanner_shell::log::line(&format!(
+                argentwin_shell::log::line(&format!(
                     "pace: drawing takes {:.0}% of a core, {:.0}% of the graphics card; frames last {next}%",
                     cpu * 100.0,
                     gpu * 100.0

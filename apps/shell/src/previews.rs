@@ -5,7 +5,7 @@
 //! a thumbnail. It runs on a worker thread: a window that does not answer
 //! delays only its own picture, never the shell.
 
-use norbanner_shell::icons::IconImage;
+use argentwin_shell::icons::IconImage;
 use windows::Win32::{
     Foundation::{HWND, RECT},
     Graphics::Gdi::{

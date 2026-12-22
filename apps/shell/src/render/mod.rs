@@ -12,7 +12,7 @@ pub mod paint;
 use std::cell::RefCell;
 
 use anyhow::{Context, Result};
-use norbanner_shell::icons::IconImage;
+use argentwin_shell::icons::IconImage;
 use windows::{
     Win32::{
         Foundation::{HMODULE, HWND, RECT},
@@ -124,7 +124,7 @@ impl Gpu {
     pub fn new() -> Result<Self> {
         let (d3d, ctx) = create_device(D3D_DRIVER_TYPE_HARDWARE)
             .or_else(|error| {
-                norbanner_shell::log::line(&format!(
+                argentwin_shell::log::line(&format!(
                     "no graphics card to draw with ({error:#}); using the processor"
                 ));
                 create_device(D3D_DRIVER_TYPE_WARP)

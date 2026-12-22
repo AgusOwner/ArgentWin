@@ -4,10 +4,10 @@
 
 use std::f32::consts::TAU;
 
-use norbanner_config::{WIDGET_PARTS, WIDGET_STYLES, Widget};
-use norbanner_core::geom::Rect;
-use norbanner_shell::icons::IconImage;
-use norbanner_theme::Color;
+use argentwin_config::{WIDGET_PARTS, WIDGET_STYLES, Widget};
+use argentwin_core::geom::Rect;
+use argentwin_shell::icons::IconImage;
+use argentwin_theme::Color;
 
 use crate::{
     actions::{Action, Desk, DeskList},
@@ -487,7 +487,7 @@ fn colour(ui: &mut Ui, x: f32, y: f32, index: usize, widget: &Widget) -> f32 {
         ("secondary", p.secondary),
         ("tertiary", p.tertiary),
     ];
-    let now = norbanner_config::parse_hex(&widget.color).map_or_else(
+    let now = argentwin_config::parse_hex(&widget.color).map_or_else(
         || {
             roles
                 .iter()
