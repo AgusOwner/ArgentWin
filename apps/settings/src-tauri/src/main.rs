@@ -278,6 +278,16 @@ async fn open_repository() -> Result<(), String> {
     .map_err(|error| error.to_string())?
 }
 
+/// A fixed destination, like `open_repository`.
+#[tauri::command]
+async fn open_discord() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        launcher::open("https://discord.gg/gsMxTZYufp").map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// A small data URI, never a path or screenshot of the user's desktop.
 #[tauri::command]
 async fn wallpaper_preview() -> Option<String> {
@@ -733,6 +743,7 @@ fn main() {
             install_update,
             open_release_notes,
             open_repository,
+            open_discord,
             edit_desktop,
             claude_status_command,
             wallpaper_preview,

@@ -1,4 +1,6 @@
 > Basado en [Norbanner](https://github.com/NobodyNot543/Norbanner), de sus colaboradores. Licencia MIT.
+>
+> Únete a nuestro [Discord](https://discord.gg/gsMxTZYufp).
 
 <div align="center">
 
