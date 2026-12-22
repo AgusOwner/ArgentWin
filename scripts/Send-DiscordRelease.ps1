@@ -28,7 +28,7 @@ $ErrorActionPreference = 'Stop'
 $notes = (Get-Content $NotesPath -Raw -Encoding utf8).Trim()
 $version = $Tag -replace '^v', ''
 $releaseUrl = "https://github.com/$Repository/releases/tag/$Tag"
-$downloadUrl = "https://github.com/$Repository/releases/latest/download/Norbanner-Setup.exe"
+$downloadUrl = "https://github.com/$Repository/releases/latest/download/ArgentWin-Setup.exe"
 
 function Get-Part([string] $heading) {
     $m = [regex]::Match($notes, '(?ms)^###\s+' + $heading + '[ \t]*\r?$(.*?)(?=^###\s|\z)')
@@ -114,16 +114,16 @@ function Format-Card([object[]] $items, [string] $more) {
 }
 
 $targets = @(
-    @{ Hook = $WebhookEn; Name = 'English'; Items = $en; Footer = 'Norbanner • Release notes'
+    @{ Hook = $WebhookEn; Name = 'English'; Items = $en; Footer = 'ArgentWin • Release notes'
        Download = 'Download'; GitHub = 'View on GitHub'; More = '…and more on GitHub.' },
-    @{ Hook = $WebhookEs; Name = 'Español'; Items = $es; Footer = 'Norbanner • Notas de la versión'
+    @{ Hook = $WebhookEs; Name = 'Español'; Items = $es; Footer = 'ArgentWin • Notas de la versión'
        Download = 'Descargar'; GitHub = 'Ver en GitHub'; More = '…y más en GitHub.' }
 )
 
 foreach ($t in $targets) {
     if (-not $t.Hook -and -not $Preview) { Write-Host "$($t.Name): no webhook; skipping."; continue }
     $card = @{
-        title       = "✨  Norbanner $version"
+        title       = "✨  ArgentWin $version"
         url         = $releaseUrl
         description = Format-Card $t.Items $t.More
         color       = 14876699
@@ -137,7 +137,7 @@ foreach ($t in $targets) {
     if ($Preview) { Write-Host "===== $($t.Name) =====`n$($card.title)`n`n$($card.description)`n`n$($card.footer.text)`n"; continue }
     $send = {
         param($withButtons)
-        $body = @{ username = 'Norbanner'; embeds = @($card) }
+        $body = @{ username = 'ArgentWin'; embeds = @($card) }
         $uri = "$($t.Hook)?wait=true"
         if ($withButtons) { $body.components = $buttons; $uri += '&with_components=true' }
         Invoke-RestMethod -Method Post -Uri $uri -ContentType 'application/json; charset=utf-8' `

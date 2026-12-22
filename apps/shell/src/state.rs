@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use norbanner_shell::{
+use argentwin_shell::{
     apps::App,
     desktops::Desktops,
     icons::IconImage,
@@ -91,7 +91,7 @@ pub fn format_date(year: i32, month: u32, day: u32, picture: &str) -> String {
         wYear: year as u16,
         wMonth: month as u16,
         wDay: day as u16,
-        wDayOfWeek: norbanner_core::calendar::weekday(year, month, day) as u16,
+        wDayOfWeek: argentwin_core::calendar::weekday(year, month, day) as u16,
         ..Default::default()
     };
     let mut buffer = [0u16; 128];
@@ -187,7 +187,7 @@ fn on_monitor(
 /// The keyboard layouts the user can change between.
 #[derive(Default)]
 pub struct KeyboardView {
-    pub layouts: Vec<norbanner_shell::keyboard::Layout>,
+    pub layouts: Vec<argentwin_shell::keyboard::Layout>,
     /// The handle of the one the window in front uses.
     pub current: isize,
 }
@@ -283,8 +283,8 @@ pub struct SystemState {
     /// Apps with sound on the default speakers, for the mixer.
     pub mixer: Vec<MixerEntry>,
     /// The speakers and microphones, for the mixer (default first).
-    pub outputs: Vec<norbanner_shell::audio_devices::Device>,
-    pub inputs: Vec<norbanner_shell::audio_devices::Device>,
+    pub outputs: Vec<argentwin_shell::audio_devices::Device>,
+    pub inputs: Vec<argentwin_shell::audio_devices::Device>,
     /// The microphone's level while the mixer's test runs.
     pub mic_level: Option<f32>,
     /// The liquid the drip music widgets leave on the desktop.
@@ -313,37 +313,37 @@ pub struct SystemState {
     /// The wallpaper, small and blurred, for frosted panels; the number
     /// changes with each new one (the image cache key).
     pub backdrop: Option<(u32, Arc<IconImage>)>,
-    /// The wallpaper at the screen's size, for Norbanner's own desktop; the
+    /// The wallpaper at the screen's size, for ArgentWin's own desktop; the
     /// number changes with each new one.
     pub wallpaper: Option<(u32, Arc<IconImage>)>,
     /// The one it took the place of, while it fades in over it.
     pub wallpaper_before: Option<(u32, Arc<IconImage>, Instant)>,
     /// What stands out in that wallpaper, for the depth clock, with the
     /// wallpaper's number; none when nothing does.
-    pub subject: Option<(u32, Option<Arc<norbanner_shell::subject::Subject>>)>,
+    pub subject: Option<(u32, Option<Arc<argentwin_shell::subject::Subject>>)>,
     /// The playing song's cover as a soft wash of colour, for the music
     /// widgets' backgrounds: the cover's identity and the wash.
     pub ambient: Option<(usize, Arc<IconImage>)>,
     /// The playing song's cover's liveliest colour: the drip, the audio
     /// visualizer and the neon frame take it.
-    pub cover_color: Option<norbanner_theme::Color>,
+    pub cover_color: Option<argentwin_theme::Color>,
     /// The sound playing, analysed, while something shows it (an audio
     /// visualizer or the neon frame).
-    pub spectrum: norbanner_shell::spectrum::Frame,
+    pub spectrum: argentwin_shell::spectrum::Frame,
     /// Claude Code's tokens, for the desktop's Claude widget.
-    pub claude: Option<norbanner_shell::claude_usage::Usage>,
+    pub claude: Option<argentwin_shell::claude_usage::Usage>,
     /// Claude Code's plan quota, as its status line last saved it.
-    pub claude_quota: Option<norbanner_config::quota::Quota>,
+    pub claude_quota: Option<argentwin_config::quota::Quota>,
     pub apps: Arc<Vec<App>>,
     pub icons: Icons,
     /// Brightness per HMONITOR, 0–1, for screens that support DDC/CI.
     pub brightness: HashMap<isize, f32>,
     pub started: Option<Instant>,
-    /// A newer Norbanner on GitHub (its version), until the user opens
+    /// A newer ArgentWin on GitHub (its version), until the user opens
     /// Settings to install it or closes the bubble.
     pub update: Option<String>,
     /// Wallpaper Engine shows one: its (moving) wallpaper has priority and shows
-    /// through Norbanner's desktop.
+    /// through ArgentWin's desktop.
     pub engine: bool,
     /// The animated wallpaper (a GIF, a video) has a frame on the desktop:
     /// the still one is not drawn under it.
@@ -367,7 +367,7 @@ pub struct WeatherView {
 #[derive(Default)]
 pub struct BluetoothView {
     /// The last look: the radio, paired devices and those found nearby.
-    pub report: Option<norbanner_shell::bluetooth::Report>,
+    pub report: Option<argentwin_shell::bluetooth::Report>,
     /// Looking for devices nearby.
     pub searching: bool,
     /// The device whose row is open.
@@ -382,7 +382,7 @@ pub struct BluetoothView {
 #[derive(Default)]
 pub struct WifiView {
     /// The last scan.
-    pub report: Option<norbanner_shell::wifi::Report>,
+    pub report: Option<argentwin_shell::wifi::Report>,
     pub scanning: bool,
     /// The network whose row is open (its buttons, its password field).
     pub selected: Option<String>,
@@ -397,7 +397,7 @@ pub struct WifiView {
     /// The network being joined.
     pub joining: Option<String>,
     /// What went wrong joining the open row.
-    pub problem: Option<norbanner_shell::wifi::Outcome>,
+    pub problem: Option<argentwin_shell::wifi::Outcome>,
 }
 
 /// What the panel draws of `WifiView`: the password itself only when it
@@ -405,7 +405,7 @@ pub struct WifiView {
 pub struct WifiLight {
     pub joining: Option<String>,
     pub asks_password: bool,
-    pub problem: Option<norbanner_shell::wifi::Outcome>,
+    pub problem: Option<argentwin_shell::wifi::Outcome>,
     pub reveal: bool,
     pub length: usize,
     pub shown: String,
@@ -463,7 +463,7 @@ pub struct TrayEntry {
 /// when; and the user's timing correction for this song.
 #[derive(Clone)]
 pub struct LyricsView {
-    pub lines: Arc<Vec<norbanner_core::lyrics::Line>>,
+    pub lines: Arc<Vec<argentwin_core::lyrics::Line>>,
     pub current: Option<usize>,
     pub previous: Option<usize>,
     pub changed: Instant,
@@ -499,15 +499,15 @@ impl Icons {
         let (tx, worker_rx) = mpsc::channel::<String>();
         let (worker_tx, rx) = mpsc::channel();
         let notify = notify.0 as isize;
-        let cache_dir = norbanner_config::data_dir().join("icons");
+        let cache_dir = argentwin_config::data_dir().join("icons");
         let spawned = thread::Builder::new().name("icons".into()).spawn(move || {
             // SAFETY: Initializes COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
             crate::pace::in_background();
-            let cache = norbanner_shell::icon_cache::IconCache::new(cache_dir);
+            let cache = argentwin_shell::icon_cache::IconCache::new(cache_dir);
             while let Ok(id) = worker_rx.recv() {
                 let icon = cache.get(&id, 64).ok().map(|mut visual| {
-                    norbanner_shell::icons::tidy(&mut visual.icon);
+                    argentwin_shell::icons::tidy(&mut visual.icon);
                     (visual.icon, visual.name)
                 });
                 if worker_tx.send((id, icon)).is_err() {
@@ -577,7 +577,7 @@ impl Logo {
     /// The frame shown at `now`, and the milliseconds until the next one.
     pub fn frame(&self, now: Instant) -> (usize, u32) {
         let elapsed = now.saturating_duration_since(self.start).as_millis();
-        norbanner_core::anim::frame_at(&self.delays, u64::try_from(elapsed).unwrap_or(u64::MAX))
+        argentwin_core::anim::frame_at(&self.delays, u64::try_from(elapsed).unwrap_or(u64::MAX))
     }
 }
 
@@ -594,7 +594,7 @@ impl SystemState {
     #[must_use]
     pub fn bar_apps(
         &self,
-        config: &norbanner_config::Config,
+        config: &argentwin_config::Config,
         monitor: isize,
     ) -> Vec<Vec<DesktopApp>> {
         if !self.bars_differ(config) {
@@ -608,7 +608,7 @@ impl SystemState {
 
     /// Whether each monitor's bar shows its own apps.
     #[must_use]
-    pub fn bars_differ(&self, config: &norbanner_config::Config) -> bool {
+    pub fn bars_differ(&self, config: &argentwin_config::Config) -> bool {
         config.bar.workspaces.per_monitor && self.monitors.len() > 1
     }
 
@@ -681,7 +681,7 @@ mod tests {
 
     #[test]
     fn keyboards_step_around_and_match_other_countries() {
-        let layout = |handle| norbanner_shell::keyboard::Layout {
+        let layout = |handle| argentwin_shell::keyboard::Layout {
             handle,
             name: String::new(),
             language: String::new(),

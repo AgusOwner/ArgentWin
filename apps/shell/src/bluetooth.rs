@@ -336,7 +336,7 @@ mod tests {
                 CreateWindowExW(
                     Default::default(),
                     w!("STATIC"),
-                    w!("Norbanner radio test"),
+                    w!("ArgentWin radio test"),
                     WS_POPUP,
                     -32000,
                     -32000,

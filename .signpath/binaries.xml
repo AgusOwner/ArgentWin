@@ -6,10 +6,10 @@
 -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
-    <pe-file path="norbanner.exe" product-name="Norbanner">
+    <pe-file path="argentwin.exe" product-name="ArgentWin">
       <authenticode-sign />
     </pe-file>
-    <pe-file path="norbanner-settings.exe" product-name="Norbanner">
+    <pe-file path="argentwin-settings.exe" product-name="ArgentWin">
       <authenticode-sign />
     </pe-file>
   </zip-file>

@@ -1,6 +1,6 @@
 # Offline regression tests: no real scan, malware, network or Defender changes.
 $ErrorActionPreference = 'Stop'
-$root = Join-Path ([IO.Path]::GetTempPath()) ("norbanner-antivirus-test-" + [guid]::NewGuid())
+$root = Join-Path ([IO.Path]::GetTempPath()) ("argentwin-antivirus-test-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $root | Out-Null
 $fixture = Join-Path $root 'fixture.exe'
 $reportDir = Join-Path $root 'report'
@@ -89,6 +89,6 @@ try {
     $resolved = [IO.Path]::GetFullPath($root)
     $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
     if (-not $resolved.StartsWith($temp, [StringComparison]::OrdinalIgnoreCase) -or
-        [IO.Path]::GetFileName($resolved) -notlike 'norbanner-antivirus-test-*') { throw 'Unsafe test cleanup path.' }
+        [IO.Path]::GetFileName($resolved) -notlike 'argentwin-antivirus-test-*') { throw 'Unsafe test cleanup path.' }
     Remove-Item -LiteralPath $resolved -Recurse -Force
 }

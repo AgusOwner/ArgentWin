@@ -5,12 +5,12 @@
     "targets": [
       "nsis"
     ],
-    "publisher": "Norbanner",
-    "homepage": "https://github.com/NobodyNot543/Norbanner",
+    "publisher": "ArgentWin",
+    "homepage": "https://github.com/AgusOwner/ArgentWin",
     "shortDescription": "Shell de escritorio para Windows",
     "category": "Utility",
     "externalBin": [
-      "binaries/norbanner"
+      "binaries/argentwin"
     ],
     "windows": {
       "nsis": {

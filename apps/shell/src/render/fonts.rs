@@ -41,7 +41,7 @@ impl Fonts {
                 _loader: Some(loader),
             },
             Err(error) => {
-                norbanner_shell::log::line(&format!("could not load the shell fonts: {error}"));
+                argentwin_shell::log::line(&format!("could not load the shell fonts: {error}"));
                 Self {
                     collection: None,
                     _loader: None,

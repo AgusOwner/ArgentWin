@@ -2,7 +2,7 @@
 //! and component sizes the shell is laid out with, in logical pixels, after
 //! the user's scale factors from `appearance`.
 
-use norbanner_config::Config;
+use argentwin_config::Config;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Steps {

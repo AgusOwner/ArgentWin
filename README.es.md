@@ -1,8 +1,10 @@
+> Basado en [Norbanner](https://github.com/NobodyNot543/Norbanner), de sus colaboradores. Licencia MIT.
+
 <div align="center">
 
-<img src="assets/brand/norbanner-readme.png" alt="Logo de Norbanner" width="128">
+<img src="assets/brand/argentwin-readme.png" alt="Logo de ArgentWin" width="128">
 
-### Norbanner — una shell de escritorio estilo Caelestia para Windows
+### ArgentWin — una shell de escritorio estilo Caelestia para Windows
 
   Un marco alrededor de la pantalla, una barra vertical y paneles que salen de
   sus bordes, coloreados con Material You a partir de tu fondo de pantalla.
@@ -11,9 +13,9 @@
 
 </div>
 
-![Norbanner en Windows: la barra a la izquierda y, en su propio escritorio, un reloj, la letra en vivo y un widget de música](assets/screenshots/norbanner-desktop.jpg)
+![ArgentWin en Windows: la barra a la izquierda y, en su propio escritorio, un reloj, la letra en vivo y un widget de música](assets/screenshots/argentwin-desktop.jpg)
 
-Norbanner lleva el aspecto y el comportamiento de
+ArgentWin lleva el aspecto y el comportamiento de
 [Caelestia](https://github.com/caelestia-dots/shell), la shell de Quickshell
 para Hyprland, a Windows 10 y 11. Está escrita en Rust sobre
 Direct3D, Direct2D y DirectComposition; comparte el diseño de Caelestia, no su
@@ -61,8 +63,8 @@ código.
 - **App de Configuración** al estilo de Nexus de Caelestia, en ocho idiomas,
   con vista previa en vivo de los colores. Los cambios se aplican al momento;
   `shell.json` también se puede editar a mano.
-- **Programable:** `norbanner shell drawers toggle launcher`, `norbanner shell
-  scheme variant vibrant`, `norbanner shell wallpaper set <archivo>`… (ver
+- **Programable:** `argentwin shell drawers toggle launcher`, `argentwin shell
+  scheme variant vibrant`, `argentwin shell wallpaper set <archivo>`… (ver
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#ipc)).
 - Un proceso guardián devuelve la barra de tareas y el área de trabajo si la
   shell se cierra de forma inesperada.
@@ -72,7 +74,7 @@ módulos de Caelestia están hechos y cuáles vienen después.
 
 ## Su propio escritorio
 
-Norbanner puede reemplazar el escritorio de Windows por el suyo, dibujado en
+ArgentWin puede reemplazar el escritorio de Windows por el suyo, dibujado en
 la GPU justo delante del fondo de pantalla. Actívalo en Configuración →
 *Escritorio*.
 
@@ -80,7 +82,7 @@ la GPU justo delante del fondo de pantalla. Actívalo en Configuración →
   carpeta Escritorio con sus iconos reales, partiendo de la disposición que
   ya tenía Windows. Selecciona varios arrastrando o con Ctrl y muévelos
   juntos; las casillas bajo el puntero se iluminan al arrastrar.
-- **Menús modernos.** Un menú de clic derecho dibujado por Norbanner que
+- **Menús modernos.** Un menú de clic derecho dibujado por ArgentWin que
   conserva los comandos de Windows (Abrir con, Enviar a, Git, Propiedades…),
   para uno o varios elementos.
 - **Categorías.** Cajas opcionales que ordenan los iconos por tipo (apps,
@@ -137,7 +139,7 @@ la GPU justo delante del fondo de pantalla. Actívalo en Configuración →
 
 ## Instalar
 
-**[Descargar Norbanner-Setup.exe](https://github.com/NobodyNot543/Norbanner/releases/latest/download/Norbanner-Setup.exe)**
+**[Descargar ArgentWin-Setup.exe](https://github.com/AgusOwner/ArgentWin/releases/latest/download/ArgentWin-Setup.exe)**
 (Windows 10 versión 1903 o posterior, o Windows 11; 64 bits). Se instala solo
 para tu usuario, sin permisos de administrador. SmartScreen puede no
 reconocerlo aún: elige **Más información → Ejecutar de todas formas**.
@@ -148,15 +150,15 @@ Requisitos: Rust con la toolchain MSVC y las Build Tools de C++ de Visual
 Studio, Node.js y pnpm.
 
 ```powershell
-cargo run -p norbanner                 # la shell
-cargo run -p norbanner -- --restore    # devolver a mano la barra de tareas y el área de trabajo
+cargo run -p argentwin                 # la shell
+cargo run -p argentwin -- --restore    # devolver a mano la barra de tareas y el área de trabajo
 ```
 
 Para probarla sin ocultar tu barra de tareas, usa una configuración de prueba:
 
 ```powershell
 '{ "general": { "replaceTaskbar": false, "reserveSpace": false } }' > $env:TEMP\shell.json
-$env:NORBANNER_CONFIG = "$env:TEMP\shell.json"; cargo run -p norbanner
+$env:ARGENTWIN_CONFIG = "$env:TEMP\shell.json"; cargo run -p argentwin
 ```
 
 Configuración:
@@ -169,7 +171,7 @@ pnpm tauri dev
 
 ## Privacidad
 
-Norbanner no recoge datos ni tiene telemetría. Tiene tres tipos de peticiones
+ArgentWin no recoge datos ni tiene telemetría. Tiene tres tipos de peticiones
 de red, todas opcionales:
 
 - Configuración consulta GitHub Releases por una versión nueva al abrirse (se
@@ -187,13 +189,13 @@ de red, todas opcionales:
 
 ## Créditos
 
-Norbanner se construyó a partir de dos proyectos de código abierto:
+ArgentWin se construyó a partir de dos proyectos de código abierto:
 
 - **[Muelle](https://github.com/crafter-station/Muelle)** de Crafter Station
   y colaboradores (MIT): la base de código para Windows de la que partió
-  Norbanner.
+  ArgentWin.
 - **[Caelestia](https://github.com/caelestia-dots/shell)** de soramane y
-  colaboradores: el diseño que sigue Norbanner.
+  colaboradores: el diseño que sigue ArgentWin.
 
 Fuentes: [Rubik](https://fonts.google.com/specimen/Rubik)
 (OFL), [Material Symbols](https://fonts.google.com/icons) (Apache 2.0) y

@@ -18,8 +18,8 @@ use std::{
 use std::net::{SocketAddr, TcpStream};
 
 use anyhow::{Context, Result};
-use norbanner_config::{Config, Mode, SchemeSource, Side};
-use norbanner_shell::{
+use argentwin_config::{Config, Mode, SchemeSource, Side};
+use argentwin_shell::{
     desktops::{self, WindowDesktops},
     icons::IconImage,
     launcher as shell_launcher, session as shell_session, shell_link,
@@ -30,7 +30,7 @@ use norbanner_shell::{
     watch::{FileWatch, RegistryWatch},
     workarea::{self, Reserve},
 };
-use norbanner_theme::{Theme, Variant};
+use argentwin_theme::{Theme, Variant};
 use windows::{
     Win32::{
         Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
@@ -183,8 +183,8 @@ enum Work {
     /// Every app, the ids of those pinned to Windows' taskbar, and how
     /// much Windows has seen each used.
     Apps(
-        Vec<norbanner_shell::apps::App>,
-        Vec<norbanner_shell::pins::Pin>,
+        Vec<argentwin_shell::apps::App>,
+        Vec<argentwin_shell::pins::Pin>,
         std::collections::HashMap<String, u32>,
     ),
     Avatar(IconImage),
@@ -195,38 +195,38 @@ enum Work {
     /// Pictures of windows for the windows panel.
     Previews(Vec<(isize, Option<IconImage>)>),
     /// The apps running in the background, for the tray bubble.
-    Tray(Vec<norbanner_shell::tray_apps::TrayApp>),
+    Tray(Vec<argentwin_shell::tray_apps::TrayApp>),
     /// The apps with sound, for the volume mixer.
-    Mixer(Vec<norbanner_shell::mixer::AppVolume>),
+    Mixer(Vec<argentwin_shell::mixer::AppVolume>),
     /// The speakers and the microphones, for the volume mixer.
     AudioDevices(
-        Vec<norbanner_shell::audio_devices::Device>,
-        Vec<norbanner_shell::audio_devices::Device>,
+        Vec<argentwin_shell::audio_devices::Device>,
+        Vec<argentwin_shell::audio_devices::Device>,
     ),
     /// A Wi-Fi scan.
-    Wifi(norbanner_shell::wifi::Report),
+    Wifi(argentwin_shell::wifi::Report),
     /// How joining a network went.
-    WifiJoined(String, norbanner_shell::wifi::Outcome),
+    WifiJoined(String, argentwin_shell::wifi::Outcome),
     /// A Bluetooth look; `true` when it included a search nearby.
-    Bluetooth(norbanner_shell::bluetooth::Report, bool),
+    Bluetooth(argentwin_shell::bluetooth::Report, bool),
     /// How a change to a device went: its id, whether it worked, and the
     /// words' key for when it did not.
     BluetoothDone(String, bool, &'static str),
     Brightness(isize, f32),
     Weather(Result<crate::weather::Report, String>),
     /// The bar's pins, rebuilt after `bar.pins` changed.
-    Pins(Vec<norbanner_shell::pins::Pin>),
+    Pins(Vec<argentwin_shell::pins::Pin>),
     /// An app to add to the bar's pins (asked for from its menu).
-    Pinned(norbanner_shell::pins::Pin),
+    Pinned(argentwin_shell::pins::Pin),
     /// The wallpaper at the screens' size, for the desktop.
-    Wallpaper(u64, norbanner_shell::icons::IconImage),
+    Wallpaper(u64, argentwin_shell::icons::IconImage),
     /// The subject of the wallpaper with that number, if it has one.
-    Subject(u32, Option<norbanner_shell::subject::Subject>),
+    Subject(u32, Option<argentwin_shell::subject::Subject>),
     /// Claude Code's tokens and plan quota, for the Claude widget; a quota
     /// that could not be read keeps the last one.
     Claude(
-        norbanner_shell::claude_usage::Usage,
-        std::io::Result<Option<norbanner_config::quota::Quota>>,
+        argentwin_shell::claude_usage::Usage,
+        std::io::Result<Option<argentwin_config::quota::Quota>>,
     ),
     /// A picture of a file on the dashboard's shelf.
     ShelfThumb(PathBuf, Option<IconImage>),
@@ -239,7 +239,7 @@ enum Work {
     /// What the Desktop folder holds, and (the first time) where Windows'
     /// desktop showed it.
     DeskItems(
-        Vec<norbanner_shell::desktop_items::DesktopItem>,
+        Vec<argentwin_shell::desktop_items::DesktopItem>,
         Vec<(String, i32, i32)>,
     ),
 }
@@ -350,7 +350,7 @@ unsafe extern "system" fn win_event(
     }
     match event {
         // Windows' volume or brightness indicator: hidden at once, and
-        // Norbanner's sliders show the level instead.
+        // ArgentWin's sliders show the level instead.
         EVENT_OBJECT_SHOW if crate::flyouts::hide_if_indicator(hwnd) => {
             events::push(Event::Service(WM_SYSTEM_OSD));
         }
@@ -596,7 +596,7 @@ pub(crate) fn take_focus(hwnd: HWND) {
 /// The wallpaper file and when it was written, to notice a new wallpaper
 /// even when Windows reuses the same path.
 fn wallpaper_stamp() -> Option<(PathBuf, Option<std::time::SystemTime>)> {
-    let path = norbanner_shell::wallpaper::current()?;
+    let path = argentwin_shell::wallpaper::current()?;
     let written = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
     Some((path, written))
 }
@@ -631,7 +631,7 @@ fn start_menu_open() -> bool {
 }
 
 fn battery_click_outside(
-    content: norbanner_core::geom::Rect,
+    content: argentwin_core::geom::Rect,
     point: (f32, f32),
     action: Option<&Action>,
 ) -> bool {
@@ -696,7 +696,7 @@ fn full_screen_app() -> bool {
         let class = String::from_utf16_lossy(&class[..len]);
         if matches!(
             class.as_str(),
-            "Progman" | "WorkerW" | "Shell_TrayWnd" | "Norbanner"
+            "Progman" | "WorkerW" | "Shell_TrayWnd" | "ArgentWin"
         ) {
             return false;
         }
@@ -749,10 +749,10 @@ impl Drop for HiddenLayers {
 }
 
 /// The bar's logo: the image at `path` (any format Windows decodes, PNG
-/// with transparency included), or Norbanner's own when empty or unreadable.
+/// with transparency included), or ArgentWin's own when empty or unreadable.
 /// Requires COM on the calling thread.
 fn load_logo(path: &str) -> Option<Logo> {
-    static BUNDLED: &[u8] = include_bytes!("../../../assets/brand/norbanner-1024.png");
+    static BUNDLED: &[u8] = include_bytes!("../../../assets/brand/argentwin-1024.png");
     let path = Path::new(path.trim());
     let (frames, delays): (Vec<IconImage>, Vec<u32>) = if path.as_os_str().is_empty() {
         (Vec::new(), Vec::new())
@@ -762,17 +762,17 @@ fn load_logo(path: &str) -> Option<Logo> {
             .map(|(image, delay)| (image, delay.as_millis() as u32))
             .unzip()
     } else {
-        if norbanner_shell::wallpaper::media(path) == Some(norbanner_shell::wallpaper::Media::Gif) {
-            norbanner_shell::log::line(&format!(
+        if argentwin_shell::wallpaper::media(path) == Some(argentwin_shell::wallpaper::Media::Gif) {
+            argentwin_shell::log::line(&format!(
                 "logo: {} will not animate (unreadable, a single frame, or too large or long)",
                 path.file_name().unwrap_or_default().display()
             ));
         }
-        let still = norbanner_shell::wallpaper::thumbnail(path, 256);
+        let still = argentwin_shell::wallpaper::thumbnail(path, 256);
         (still.into_iter().collect(), Vec::new())
     };
     let frames = if frames.is_empty() {
-        vec![norbanner_shell::imagery::decode(BUNDLED, 128, 4_000_000)?]
+        vec![argentwin_shell::imagery::decode(BUNDLED, 128, 4_000_000)?]
     } else {
         trim_transparent(frames)
     };
@@ -789,7 +789,7 @@ fn trim_transparent(frames: Vec<IconImage>) -> Vec<IconImage> {
     let Some(first) = frames.first() else {
         return frames;
     };
-    let (width, height, frames) = norbanner_core::crop::trim_transparent(
+    let (width, height, frames) = argentwin_core::crop::trim_transparent(
         first.width,
         first.height,
         frames.into_iter().map(|image| image.bgra).collect(),
@@ -810,11 +810,11 @@ fn shows_logo(screen: &Screen, border: f32) -> bool {
         && screen.placements.bar_width > border + 1.0
 }
 
-/// Norbanner's Settings app, installed beside the shell.
+/// ArgentWin's Settings app, installed beside the shell.
 fn settings_exe() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join("norbanner-settings.exe")))
+        .and_then(|exe| exe.parent().map(|dir| dir.join("argentwin-settings.exe")))
         .filter(|path| path.is_file())
 }
 
@@ -899,7 +899,7 @@ impl UpdateCheck {
 
     fn save(&self, path: &Path) {
         if let Err(error) = std::fs::write(path, self.text()) {
-            norbanner_shell::log::line(&format!("could not save the update check: {error}"));
+            argentwin_shell::log::line(&format!("could not save the update check: {error}"));
         }
     }
 
@@ -912,7 +912,7 @@ impl UpdateCheck {
     }
 }
 
-/// How often Norbanner looks whether Wallpaper Engine started or closed.
+/// How often ArgentWin looks whether Wallpaper Engine started or closed.
 const ENGINE_CHECK: Duration = Duration::from_secs(3);
 /// How often the screen sample behind the glass is taken again.
 const CAPTURE_REFRESH: Duration = Duration::from_secs(10);
@@ -971,8 +971,8 @@ fn open_uri(uri: &str) {
 /// there from `button`, the bar icon it grows out of.
 fn bubble_reached(
     pointer: Option<(f32, f32)>,
-    bubble: norbanner_core::geom::Rect,
-    button: Option<norbanner_core::geom::Rect>,
+    bubble: argentwin_core::geom::Rect,
+    button: Option<argentwin_core::geom::Rect>,
     edge: Edge,
 ) -> bool {
     let Some((x, y)) = pointer else {
@@ -1103,7 +1103,7 @@ pub struct App {
     gpu: Gpu,
     control: HWND,
     screens: Vec<Screen>,
-    /// Norbanner's desktop, one layer per screen (see `desk`).
+    /// ArgentWin's desktop, one layer per screen (see `desk`).
     desks: Vec<crate::desktop::DesktopLayer>,
     /// The desktop is being edited.
     desk_editing: bool,
@@ -1122,7 +1122,7 @@ pub struct App {
     /// reverse), for widgets whose text sits right on the wallpaper.
     theme_other: Theme,
     /// What the Desktop folder holds, and when its folders last changed.
-    desk_items: Vec<norbanner_shell::desktop_items::DesktopItem>,
+    desk_items: Vec<argentwin_shell::desktop_items::DesktopItem>,
     desk_items_stamp: Vec<Option<SystemTime>>,
     /// The selected desktop item, the last click on one (for double
     /// clicks) and an item being dragged.
@@ -1143,7 +1143,7 @@ pub struct App {
     /// When the drip liquid last moved on.
     drip_last: Option<Instant>,
     /// Follows Claude Code's logs between refreshes, on a worker.
-    claude: Arc<std::sync::Mutex<norbanner_shell::claude_usage::Tracker>>,
+    claude: Arc<std::sync::Mutex<argentwin_shell::claude_usage::Tracker>>,
     claude_busy: Arc<std::sync::atomic::AtomicBool>,
     config: Config,
     config_path: PathBuf,
@@ -1190,7 +1190,7 @@ pub struct App {
     engine_checked: Instant,
     captured_at: Instant,
     /// The sound's analysis, while a song plays and something shows it.
-    spectrum: Option<norbanner_shell::spectrum::Spectrum>,
+    spectrum: Option<argentwin_shell::spectrum::Spectrum>,
     /// When the open dashboard was last redrawn for what moves in it.
     dashboard_tick: Instant,
     /// When the mouse last moved, when the pointer was last looked at, and
@@ -1240,7 +1240,7 @@ pub struct App {
     /// Windows to bring forward once the switch to their desktop lands.
     pending_activation: Option<(usize, Vec<isize>)>,
     /// Apps pinned to Windows' taskbar: always in the bar, first.
-    pins: Vec<norbanner_shell::pins::Pin>,
+    pins: Vec<argentwin_shell::pins::Pin>,
     /// The window in front before the launcher took the keyboard, for
     /// tools (clipboard history, emoji) that act on it.
     previous_front: isize,
@@ -1251,7 +1251,7 @@ pub struct App {
     /// When the launcher took the place of Start (see `START_GRACE`).
     start_replaced: Option<Instant>,
     /// The keyboard language just asked for, and the window it was asked of.
-    language_asked: Option<(norbanner_shell::keyboard::Context, isize)>,
+    language_asked: Option<(argentwin_shell::keyboard::Context, isize)>,
     /// When each app and window was first seen, so the bar keeps them in
     /// opening order instead of Windows' most-recently-used order.
     first_seen: std::collections::HashMap<String, u64>,
@@ -1264,7 +1264,7 @@ pub struct App {
     /// Asks the mixer's worker to look again, or to change an app's level.
     mixer_tx: Option<Sender<MixerJob>>,
     /// The mixer's microphone test, while it runs.
-    mic_test: Option<norbanner_shell::audio_devices::MicTest>,
+    mic_test: Option<argentwin_shell::audio_devices::MicTest>,
     /// The session action waiting for the Game Over to end.
     after_overlay: Option<shell_session::Action>,
     /// When the Wi-Fi panel last asked for a scan.
@@ -1305,10 +1305,10 @@ impl App {
     /// `recovered`: the guard brings it back after a failure, so it returns
     /// quietly, without the intro over what the user was doing.
     pub fn new(recovered: bool) -> Result<Self> {
-        let config_path = norbanner_config::default_path();
-        let (config, error) = norbanner_config::load_or_default(&config_path);
+        let config_path = argentwin_config::default_path();
+        let (config, error) = argentwin_config::load_or_default(&config_path);
         if let Some(error) = error {
-            norbanner_shell::log::line(&format!("{error}; using defaults"));
+            argentwin_shell::log::line(&format!("{error}; using defaults"));
         }
         strings::set_language(config.general.language);
         paint::with_cache(|cache| {
@@ -1338,7 +1338,7 @@ impl App {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW,
                 shell_link::WINDOW_CLASS,
-                w!("Norbanner"),
+                w!("ArgentWin"),
                 WS_POPUP,
                 0,
                 0,
@@ -1481,7 +1481,7 @@ impl App {
             config,
         };
         app.state.started = Some(Instant::now());
-        app.state.user_name = norbanner_shell::user::display_name();
+        app.state.user_name = argentwin_shell::user::display_name();
         app.state.icons.start(control);
         app.install_win_events();
         app.configure_hotkeys();
@@ -1510,7 +1510,7 @@ impl App {
         app.request_shelf_thumbs();
         app.resume_update();
         // Wallpaper Engine, if it already runs, has the desktop's wallpaper.
-        let engine = norbanner_shell::wallpaper::engine_showing();
+        let engine = argentwin_shell::wallpaper::engine_showing();
         if engine.is_some() {
             app.engine_changed(engine);
         }
@@ -1580,20 +1580,20 @@ impl App {
                 if let Some(logo) = load_logo(&logo_path) {
                     let _ = tx.send(Work::Logo(logo_generation, logo));
                 }
-                if let Some(avatar) = norbanner_shell::user::picture()
-                    .and_then(|p| norbanner_shell::wallpaper::thumbnail(&p, 160))
+                if let Some(avatar) = argentwin_shell::user::picture()
+                    .and_then(|p| argentwin_shell::wallpaper::thumbnail(&p, 160))
                 {
                     let _ = tx.send(Work::Avatar(avatar));
                 }
                 notify();
                 crate::pace::in_background();
-                let apps = norbanner_shell::apps::list();
+                let apps = argentwin_shell::apps::list();
                 // The bar's own pins once it has them, else the taskbar's.
                 let pins = match &own_pins {
-                    Some(ids) => norbanner_shell::pins::configured(ids),
-                    None => norbanner_shell::pins::taskbar(&apps),
+                    Some(ids) => argentwin_shell::pins::configured(ids),
+                    None => argentwin_shell::pins::taskbar(&apps),
                 };
-                let used = norbanner_shell::userassist::scores(&apps);
+                let used = argentwin_shell::userassist::scores(&apps);
                 let _ = tx.send(Work::Apps(apps, pins, used));
                 notify();
             });
@@ -1605,7 +1605,7 @@ impl App {
             .name("brightness".into())
             .spawn(move || {
                 for monitor in monitors {
-                    if let Some(value) = norbanner_shell::brightness::get(monitor) {
+                    if let Some(value) = argentwin_shell::brightness::get(monitor) {
                         let _ = tx.send(Work::Brightness(monitor, value));
                         notify();
                     }
@@ -1624,10 +1624,10 @@ impl App {
                     for (monitor, request) in burst {
                         match request {
                             Some(value) => {
-                                norbanner_shell::brightness::set(monitor, value);
+                                argentwin_shell::brightness::set(monitor, value);
                             }
                             None => {
-                                if let Some(value) = norbanner_shell::brightness::get(monitor) {
+                                if let Some(value) = argentwin_shell::brightness::get(monitor) {
                                     let _ = tx.send(Work::Brightness(monitor, value));
                                     notify();
                                 }
@@ -1647,7 +1647,7 @@ impl App {
         let spawned = thread::Builder::new().name("mixer".into()).spawn(move || {
             // SAFETY: COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-            let mut mixer = norbanner_shell::mixer::MixerControl::new();
+            let mut mixer = argentwin_shell::mixer::MixerControl::new();
             while let Ok(first) = mrx.recv() {
                 // Everything already waiting goes in the same batch. A drag
                 // can send many levels; only the last one matters.
@@ -1678,7 +1678,7 @@ impl App {
                     mixer.set_mute(path, *muted);
                 }
                 if refresh {
-                    use norbanner_shell::audio_devices::{Flow, list};
+                    use argentwin_shell::audio_devices::{Flow, list};
                     let _ = tx.send(Work::Mixer(mixer.apps()));
                     let _ = tx.send(Work::AudioDevices(list(Flow::Output), list(Flow::Input)));
                     // SAFETY: Posting to a possibly destroyed window is harmless.
@@ -1710,7 +1710,7 @@ impl App {
         // Wallpaper Engine's choice too: it rewrites its settings file for
         // many reasons, and only a new wallpaper there counts.
         let engine = if self.state.engine {
-            norbanner_shell::wallpaper::engine()
+            argentwin_shell::wallpaper::engine()
         } else {
             None
         };
@@ -1771,7 +1771,7 @@ impl App {
             .spawn(move || {
                 // SAFETY: COM for this worker thread only.
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-                use norbanner_shell::wallpaper;
+                use argentwin_shell::wallpaper;
                 let sharp = if from_screen {
                     // A game in front is not what is behind the card: keep
                     // the last picture instead of photographing it.
@@ -1800,7 +1800,7 @@ impl App {
                     let small = crate::backdrop::shrink(&sharp, 360);
                     let colours = crate::backdrop::shrink(&small, 128);
                     let pixels = wallpaper::pixels_of(&colours);
-                    if let Some(source) = norbanner_theme::source_from_pixels(&pixels) {
+                    if let Some(source) = argentwin_theme::source_from_pixels(&pixels) {
                         let _ = tx.send(Work::Theme(generation, source));
                     }
                     if from_screen || full_side.is_some() {
@@ -1831,24 +1831,24 @@ impl App {
             SchemeSource::Wallpaper => self.wallpaper_source,
             SchemeSource::Accent => system::accent_color()
                 .map(|[r, g, b]| (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)),
-            SchemeSource::Custom => norbanner_config::parse_hex(&self.config.theme.source_color),
+            SchemeSource::Custom => argentwin_config::parse_hex(&self.config.theme.source_color),
         }
-        .unwrap_or(norbanner_theme::DEFAULT_SOURCE);
+        .unwrap_or(argentwin_theme::DEFAULT_SOURCE);
         let picked = &self.config.theme;
         let custom = if picked.source == SchemeSource::Custom {
-            norbanner_theme::Custom {
-                primary: norbanner_config::parse_hex(&picked.source_color),
-                secondary: norbanner_config::parse_hex(&picked.custom_secondary),
-                tertiary: norbanner_config::parse_hex(&picked.custom_tertiary),
-                surface: norbanner_config::parse_hex(&picked.custom_surface),
-                text: norbanner_config::parse_hex(&picked.custom_text),
+            argentwin_theme::Custom {
+                primary: argentwin_config::parse_hex(&picked.source_color),
+                secondary: argentwin_config::parse_hex(&picked.custom_secondary),
+                tertiary: argentwin_config::parse_hex(&picked.custom_tertiary),
+                surface: argentwin_config::parse_hex(&picked.custom_surface),
+                text: argentwin_config::parse_hex(&picked.custom_text),
             }
         } else {
-            norbanner_theme::Custom::default()
+            argentwin_theme::Custom::default()
         };
         // The opposite theme is for what needs the other contrast: it takes
         // the accents, not the background and its text.
-        let accents = norbanner_theme::Custom {
+        let accents = argentwin_theme::Custom {
             surface: None,
             text: None,
             ..custom
@@ -1861,7 +1861,7 @@ impl App {
             self.theme_other = self.theme_other.liquid(&accents);
         }
         // The glass bends the sharp wallpaper, which is otherwise loaded
-        // only for Norbanner's own desktop.
+        // only for ArgentWin's own desktop.
         if self.config.theme.liquid_glass != self.liquid {
             self.liquid = self.config.theme.liquid_glass;
             if self.liquid && self.state.wallpaper.is_none() {
@@ -1967,7 +1967,7 @@ impl App {
         if lost.is_empty() {
             return;
         }
-        norbanner_shell::log::line(&format!(
+        argentwin_shell::log::line(&format!(
             "Windows dropped the space reserved for the bar on {} screen(s); reserving it again",
             lost.len()
         ));
@@ -1976,7 +1976,7 @@ impl App {
             .retain(|at| now.duration_since(*at) < Duration::from_secs(30));
         self.reservation_repairs.push(now);
         if self.reservation_repairs.len() > 6 {
-            norbanner_shell::log::line(
+            argentwin_shell::log::line(
                 "another program keeps resetting the work area; leaving it for a minute",
             );
             self.reservation_repairs.clear();
@@ -1992,7 +1992,7 @@ impl App {
     fn refresh_all(&mut self) {
         self.state.clock = Clock::now();
         self.state.battery = system::battery();
-        self.state.network = Some(norbanner_shell::status::network());
+        self.state.network = Some(argentwin_shell::status::network());
         self.state.bluetooth = self.bluetooth.as_ref().map(bluetooth::Monitor::is_on);
         self.state.volume = self.audio.as_mut().and_then(AudioWatch::volume);
         self.state.media = self.media.as_ref().and_then(media::Watch::snapshot);
@@ -2197,7 +2197,7 @@ impl App {
         let _ = thread::Builder::new().name("tray".into()).spawn(move || {
             // SAFETY: COM for this worker thread only (icons decode with WIC).
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-            let _ = tx.send(Work::Tray(norbanner_shell::tray_apps::running()));
+            let _ = tx.send(Work::Tray(argentwin_shell::tray_apps::running()));
             // SAFETY: As in `start_workers`.
             unsafe {
                 let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
@@ -2405,7 +2405,7 @@ impl App {
                                 (x + dx * 3, y - dy * 8),
                                 (x - dx * 8, y + dy * 3),
                             ];
-                            norbanner_shell::wallpaper::colour_at(&places)
+                            argentwin_shell::wallpaper::colour_at(&places)
                                 .map_or([0.0; 4], |[r, g, b]| [r, g, b, 1.0])
                         });
                         (monitor, colours)
@@ -2417,9 +2417,9 @@ impl App {
     }
 
     fn reload_config(&mut self) {
-        let (config, error) = norbanner_config::load_or_default(&self.config_path);
+        let (config, error) = argentwin_config::load_or_default(&self.config_path);
         if let Some(error) = error {
-            norbanner_shell::log::line(&format!("{error}; keeping the previous configuration"));
+            argentwin_shell::log::line(&format!("{error}; keeping the previous configuration"));
             return;
         }
         let theme_changed = config.theme != self.config.theme;
@@ -2564,12 +2564,12 @@ impl App {
             // SAFETY: COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
             crate::pace::in_background();
-            let apps = norbanner_shell::apps::list();
+            let apps = argentwin_shell::apps::list();
             let pins = match &own_pins {
-                Some(ids) => norbanner_shell::pins::configured(ids),
-                None => norbanner_shell::pins::taskbar(&apps),
+                Some(ids) => argentwin_shell::pins::configured(ids),
+                None => argentwin_shell::pins::taskbar(&apps),
             };
-            let used = norbanner_shell::userassist::scores(&apps);
+            let used = argentwin_shell::userassist::scores(&apps);
             let _ = tx.send(Work::Apps(apps, pins, used));
             wake(control);
         });
@@ -2578,7 +2578,7 @@ impl App {
     fn save_config(&mut self, edit: impl FnOnce(&mut Config)) {
         let mut config = self.config.clone();
         edit(&mut config);
-        match norbanner_config::update(&self.config_path, |mut saved| {
+        match argentwin_config::update(&self.config_path, |mut saved| {
             saved.theme = config.theme.clone();
             saved.dashboard.lyrics = config.dashboard.lyrics;
             saved.bar.pins.clone_from(&config.bar.pins);
@@ -2646,7 +2646,7 @@ impl App {
                 self.config.appearance.neon_frame = saved.appearance.neon_frame;
             }
             Err(error) => {
-                norbanner_shell::log::line(&format!("could not save the configuration: {error}"));
+                argentwin_shell::log::line(&format!("could not save the configuration: {error}"));
                 self.config.theme = config.theme;
                 self.config.dashboard.lyrics = config.dashboard.lyrics;
                 self.config.bar.pins = config.bar.pins;
@@ -2669,7 +2669,7 @@ impl App {
     }
 
     /// Uses `pins` as the bar's pins: they lead the bar and the launcher.
-    fn set_pins(&mut self, pins: Vec<norbanner_shell::pins::Pin>) {
+    fn set_pins(&mut self, pins: Vec<argentwin_shell::pins::Pin>) {
         self.launcher.taskbar = pins.iter().map(|p| p.id.clone()).collect();
         self.pins = pins;
         self.refresh_desktops();
@@ -2726,7 +2726,7 @@ impl App {
     }
 
     /// Saves `pins` as the bar's own list.
-    fn store_pins(&mut self, pins: &[norbanner_shell::pins::Pin]) {
+    fn store_pins(&mut self, pins: &[argentwin_shell::pins::Pin]) {
         let ids: Vec<String> = pins.iter().map(|p| p.id.clone()).collect();
         self.save_config(|c| c.bar.pins = Some(ids));
     }
@@ -2741,8 +2741,8 @@ impl App {
             // SAFETY: COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
             let pins = match &ids {
-                Some(ids) => norbanner_shell::pins::configured(ids),
-                None => norbanner_shell::pins::taskbar(&apps),
+                Some(ids) => argentwin_shell::pins::configured(ids),
+                None => argentwin_shell::pins::taskbar(&apps),
             };
             let _ = tx.send(Work::Pins(pins));
             wake(control);
@@ -2771,8 +2771,8 @@ impl App {
         let _ = thread::Builder::new().name("pin".into()).spawn(move || {
             // SAFETY: COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-            let id = norbanner_shell::pins::app_for_window(&apps, &app_id);
-            let _ = tx.send(Work::Pinned(norbanner_shell::pins::Pin::new(&id)));
+            let id = argentwin_shell::pins::app_for_window(&apps, &app_id);
+            let _ = tx.send(Work::Pinned(argentwin_shell::pins::Pin::new(&id)));
             wake(control);
         });
     }
@@ -3015,7 +3015,7 @@ impl App {
                 // SAFETY: COM for this worker thread only.
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
                 for path in wanted {
-                    let image = norbanner_shell::wallpaper::thumbnail(&path, 128);
+                    let image = argentwin_shell::wallpaper::thumbnail(&path, 128);
                     let _ = tx.send(Work::ShelfThumb(path, image));
                     wake(control);
                 }
@@ -3048,7 +3048,7 @@ impl App {
         let _ = thread::Builder::new().name("pin".into()).spawn(move || {
             // SAFETY: COM for this worker thread only.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-            let _ = tx.send(Work::Pinned(norbanner_shell::pins::Pin::new(&path)));
+            let _ = tx.send(Work::Pinned(argentwin_shell::pins::Pin::new(&path)));
             wake(control);
         });
     }
@@ -3160,7 +3160,7 @@ impl App {
                             // along the bar, on any edge.
                             Some(SWAP) => {
                                 self.save_config(|c| {
-                                    norbanner_config::swap_apps_and_name(&mut c.bar.entries);
+                                    argentwin_config::swap_apps_and_name(&mut c.bar.entries);
                                 });
                             }
                             // Any program or shortcut (a game's launcher):
@@ -3355,7 +3355,7 @@ impl App {
         let chosen = crate::menu::show_entries(self.menu_ctx(), owner, left + x, top + y, &entries);
         match chosen {
             Some(1) => self.perform(Action::OpenTrayApp(path.to_string())),
-            Some(2) => norbanner_shell::desktop_items::reveal(std::path::Path::new(path)),
+            Some(2) => argentwin_shell::desktop_items::reveal(std::path::Path::new(path)),
             Some(3) => self.perform(Action::CloseTrayApp(path.to_string())),
             Some(4) => {
                 crate::tray_host::click(path, crate::tray_host::Click::Menu);
@@ -3414,7 +3414,7 @@ impl App {
             entries.push(Entry::Separator);
         }
         entries.extend(versions.iter().map(|version| {
-            let timing = word(if norbanner_core::lyrics::word_timed(&version.lines) {
+            let timing = word(if argentwin_core::lyrics::word_timed(&version.lines) {
                 "lyrics_by_word"
             } else {
                 "lyrics_by_line"
@@ -3559,7 +3559,7 @@ impl App {
             }
         });
         let current =
-            position.and_then(|position| norbanner_core::lyrics::index_at(&lines, position));
+            position.and_then(|position| argentwin_core::lyrics::index_at(&lines, position));
         // Whole-line animations need no word steps (and no wake-ups for them).
         let by_word =
             crate::modules::lyrics::Mode::from(&self.config.dashboard.lyrics_animation).by_word();
@@ -3567,7 +3567,7 @@ impl App {
             .zip(position)
             .filter(|_| by_word)
             .map_or(0, |(i, position)| {
-                norbanner_core::lyrics::words_at(&lines[i], position)
+                argentwin_core::lyrics::words_at(&lines[i], position)
             });
         let mut dirty = false;
         match &mut self.state.lyrics {
@@ -3615,7 +3615,7 @@ impl App {
             .zip(position)
             .and_then(|(_, position)| {
                 let next = if by_word {
-                    norbanner_core::lyrics::next_change(&lines, position)
+                    argentwin_core::lyrics::next_change(&lines, position)
                 } else {
                     lines
                         .get(lines.partition_point(|line| line.at <= position))
@@ -3808,7 +3808,7 @@ impl App {
 
     /// The layouts installed and the one the window in front uses.
     fn refresh_keyboard(&mut self) {
-        use norbanner_shell::keyboard;
+        use argentwin_shell::keyboard;
         let installed = keyboard::installed();
         let known = self.state.keyboard.layouts.iter().map(|l| l.handle);
         let mut changed = !known.eq(installed);
@@ -3898,7 +3898,7 @@ impl App {
 
     /// Asks the window in front to type with the installed layout `layout`.
     fn set_keyboard(&mut self, layout: isize) {
-        let Some(context) = norbanner_shell::keyboard::Context::current() else {
+        let Some(context) = argentwin_shell::keyboard::Context::current() else {
             return;
         };
         // Programs running as administrator refuse: the timer sees it.
@@ -3927,8 +3927,8 @@ impl App {
         {
             self.screens[i].set_activatable(true);
             take_focus(self.screens[i].hwnd);
-            if let Err(error) = norbanner_shell::keyboard::activate_session(layout) {
-                norbanner_shell::log::line(&format!("keyboard language: {error}"));
+            if let Err(error) = argentwin_shell::keyboard::activate_session(layout) {
+                argentwin_shell::log::line(&format!("keyboard language: {error}"));
             }
             shell_launcher::activate(&[front]);
             self.screens[i].set_activatable(false);
@@ -4092,12 +4092,12 @@ impl App {
                     post();
                 }
                 let _ = tx.send(Work::Bluetooth(
-                    norbanner_shell::bluetooth::look(None),
+                    argentwin_shell::bluetooth::look(None),
                     false,
                 ));
                 post();
                 if search {
-                    let found = norbanner_shell::bluetooth::look(Some(Duration::from_secs(8)));
+                    let found = argentwin_shell::bluetooth::look(Some(Duration::from_secs(8)));
                     let _ = tx.send(Work::Bluetooth(found, true));
                     post();
                 }
@@ -4129,7 +4129,7 @@ impl App {
                 let _ = tx.send(work);
                 post();
             }
-            let _ = tx.send(Work::Wifi(norbanner_shell::wifi::scan()));
+            let _ = tx.send(Work::Wifi(argentwin_shell::wifi::scan()));
             post();
         });
     }
@@ -4179,7 +4179,7 @@ impl App {
         view.reveal = false;
         self.mark_all_dirty();
         self.wifi_work(move || {
-            let outcome = norbanner_shell::wifi::connect(&ssid, password.as_deref());
+            let outcome = argentwin_shell::wifi::connect(&ssid, password.as_deref());
             Some(Work::WifiJoined(ssid, outcome))
         });
     }
@@ -4263,7 +4263,7 @@ impl App {
             if now >= timer.ends {
                 self.state.timer = None;
                 self.state.timer_done = Some((now, timer.total.as_secs().div_ceil(60)));
-                norbanner_shell::sound::alarm();
+                argentwin_shell::sound::alarm();
                 self.mark_all_dirty();
             }
             for screen in &mut self.screens {
@@ -4425,10 +4425,10 @@ impl App {
     }
 
     /// Wallpaper Engine started (`folder`: its folder) or closed. While it
-    /// runs its wallpaper has priority: Norbanner's desktop stops drawing
+    /// runs its wallpaper has priority: ArgentWin's desktop stops drawing
     /// its own over it, so the moving wallpaper shows, and the shell's
     /// colours follow it (its config file is watched). Once it closes,
-    /// Norbanner's wallpaper comes back.
+    /// ArgentWin's wallpaper comes back.
     fn engine_changed(&mut self, folder: Option<PathBuf>) {
         self.state.engine = folder.is_some();
         self.engine_wallpaper = None;
@@ -4509,7 +4509,7 @@ impl App {
             .arg("--update")
             .spawn()
         {
-            norbanner_shell::log::line(&format!("could not look for updates: {error}"));
+            argentwin_shell::log::line(&format!("could not look for updates: {error}"));
         }
     }
 
@@ -4721,7 +4721,7 @@ impl App {
                     return;
                 }
                 if let Err(error) = shell_session::run_with_window(action, self.control) {
-                    norbanner_shell::log::line(&format!("session action failed: {error}"));
+                    argentwin_shell::log::line(&format!("session action failed: {error}"));
                 }
             }
             Action::TimerStart(minutes) => {
@@ -4747,7 +4747,7 @@ impl App {
             }
             Action::TimerDismiss => {
                 self.state.timer_done = None;
-                norbanner_shell::sound::stop();
+                argentwin_shell::sound::stop();
                 self.mark_all_dirty();
             }
             Action::ActivateApp { desktop, windows } => self.activate_app(desktop, &windows),
@@ -4850,10 +4850,10 @@ impl App {
                 let _ = thread::Builder::new()
                     .name("tray-quit".into())
                     .spawn(move || {
-                        norbanner_shell::tray_apps::quit(&path);
+                        argentwin_shell::tray_apps::quit(&path);
                         // SAFETY: COM for this worker thread only (icons decode with WIC).
                         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-                        let _ = tx.send(Work::Tray(norbanner_shell::tray_apps::running()));
+                        let _ = tx.send(Work::Tray(argentwin_shell::tray_apps::running()));
                         // SAFETY: As in `start_workers`.
                         unsafe {
                             let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
@@ -4916,7 +4916,7 @@ impl App {
                 self.mark_mixer_dirty();
             }
             Action::SetAudioDevice(id) => {
-                if norbanner_shell::audio_devices::set_default(&id) {
+                if argentwin_shell::audio_devices::set_default(&id) {
                     for device in self.state.outputs.iter_mut().chain(&mut self.state.inputs) {
                         if device.id == id {
                             device.default = true;
@@ -4934,7 +4934,7 @@ impl App {
                     }
                     // A new microphone: the test listens to it instead.
                     if !is_output && self.mic_test.is_some() {
-                        self.mic_test = Some(norbanner_shell::audio_devices::MicTest::start());
+                        self.mic_test = Some(argentwin_shell::audio_devices::MicTest::start());
                     }
                 }
                 // Fresh lists and levels for the new device.
@@ -4946,7 +4946,7 @@ impl App {
             Action::ToggleMicTest => {
                 self.mic_test = match self.mic_test.take() {
                     Some(_) => None,
-                    None => Some(norbanner_shell::audio_devices::MicTest::start()),
+                    None => Some(argentwin_shell::audio_devices::MicTest::start()),
                 };
                 self.state.mic_level = self.mic_test.as_ref().map(|_| 0.0);
                 self.show_osd();
@@ -4985,7 +4985,7 @@ impl App {
                 self.state.wifi.selected = None;
                 self.mark_all_dirty();
                 self.wifi_work(move || {
-                    norbanner_shell::wifi::set_radio(on);
+                    argentwin_shell::wifi::set_radio(on);
                     None
                 });
             }
@@ -5011,7 +5011,7 @@ impl App {
                 self.state.wifi.selected = None;
                 self.mark_all_dirty();
                 self.wifi_work(|| {
-                    norbanner_shell::wifi::disconnect();
+                    argentwin_shell::wifi::disconnect();
                     None
                 });
             }
@@ -5019,7 +5019,7 @@ impl App {
                 self.state.wifi.selected = None;
                 self.mark_all_dirty();
                 self.wifi_work(move || {
-                    norbanner_shell::wifi::forget(&ssid);
+                    argentwin_shell::wifi::forget(&ssid);
                     None
                 });
             }
@@ -5061,7 +5061,7 @@ impl App {
                 self.mark_all_dirty();
                 self.bluetooth_work(
                     move || {
-                        norbanner_shell::bluetooth::set_radio(on);
+                        argentwin_shell::bluetooth::set_radio(on);
                         None
                     },
                     on,
@@ -5083,7 +5083,7 @@ impl App {
                 self.mark_all_dirty();
                 self.bluetooth_work(
                     move || {
-                        let ok = norbanner_shell::bluetooth::pair(&id);
+                        let ok = argentwin_shell::bluetooth::pair(&id);
                         Some(Work::BluetoothDone(id, ok, "bt_pair_failed"))
                     },
                     false,
@@ -5095,7 +5095,7 @@ impl App {
                 self.mark_all_dirty();
                 self.bluetooth_work(
                     move || {
-                        let ok = norbanner_shell::bluetooth::unpair(&id);
+                        let ok = argentwin_shell::bluetooth::unpair(&id);
                         Some(Work::BluetoothDone(id, ok, "bt_unpair_failed"))
                     },
                     false,
@@ -5114,7 +5114,7 @@ impl App {
                     self.mark_all_dirty();
                     self.bluetooth_work(
                         move || {
-                            let ok = norbanner_shell::bluetooth::switch_audio(container, connect);
+                            let ok = argentwin_shell::bluetooth::switch_audio(container, connect);
                             // The link takes a moment to come up or go down.
                             thread::sleep(Duration::from_secs(4));
                             Some(Work::BluetoothDone(id, ok, "bt_switch_failed"))
@@ -5147,7 +5147,7 @@ impl App {
                     self.save_config(|c| c.launcher.settings_seen = true);
                 }
                 if !settings_dev_server_available() {
-                    norbanner_shell::log::line(
+                    argentwin_shell::log::line(
                         "Settings dev server is unavailable; opening shell configuration",
                     );
                     open_uri(&self.config_path.display().to_string());
@@ -5155,7 +5155,7 @@ impl App {
                     match settings_exe() {
                         Some(path) => {
                             if let Err(error) = std::process::Command::new(path).spawn() {
-                                norbanner_shell::log::line(&format!(
+                                argentwin_shell::log::line(&format!(
                                     "could not open Settings: {error}"
                                 ));
                                 open_uri(&self.config_path.display().to_string());
@@ -5264,7 +5264,7 @@ impl App {
                 let renaming = self.renaming_folder.take();
                 self.save_config(|c| match renaming.and_then(|k| c.bar.folders.get_mut(k)) {
                     Some(folder) => folder.name = name,
-                    None => c.bar.folders.push(norbanner_config::BarFolder {
+                    None => c.bar.folders.push(argentwin_config::BarFolder {
                         name,
                         apps: Vec::new(),
                     }),
@@ -5684,7 +5684,7 @@ impl App {
                         from: (lx, ly),
                         moving: false,
                     });
-                // A file on the shelf may be dragged out of Norbanner.
+                // A file on the shelf may be dragged out of ArgentWin.
                 screen.shelf_drag = match hit.as_ref().map(|h| &h.kind) {
                     Some(HitKind::Click(Action::OpenPath(path)))
                         if screen.dashboard.wanted && self.state.shelf.items.contains(path) =>
@@ -5893,7 +5893,7 @@ impl App {
                 let synced = self.sync_screens();
                 self.sync_desks();
                 if let Err(error) = synced {
-                    norbanner_shell::log::line(&format!(
+                    argentwin_shell::log::line(&format!(
                         "could not follow the displays: {error:#}"
                     ));
                 }
@@ -5990,9 +5990,9 @@ impl App {
                     // rate than the pointer poll: each redraw covers whole
                     // screens, and 30 a second kept a core busy.
                     let every = crate::pace::frame(match self.config.appearance.performance() {
-                        norbanner_config::Performance::Max => 125,
-                        norbanner_config::Performance::Balanced => 66,
-                        norbanner_config::Performance::Visual => 33,
+                        argentwin_config::Performance::Max => 125,
+                        argentwin_config::Performance::Balanced => 66,
+                        argentwin_config::Performance::Visual => 33,
                     });
                     let every = Duration::from_millis(every.into());
                     let centre = self.screens.iter().any(|s| s.session.wanted);
@@ -6063,11 +6063,11 @@ impl App {
             Event::Timer(TIMER_SECOND) => {
                 self.second();
                 self.look_at_corners();
-                // Wallpaper Engine starting or closing, while Norbanner runs:
+                // Wallpaper Engine starting or closing, while ArgentWin runs:
                 // a look at the process list every few seconds (cheap).
                 if self.engine_checked.elapsed() >= ENGINE_CHECK {
                     self.engine_checked = Instant::now();
-                    let folder = norbanner_shell::wallpaper::engine_showing();
+                    let folder = argentwin_shell::wallpaper::engine_showing();
                     if folder.is_some() != self.state.engine {
                         // Nothing is played over it: the user is told.
                         if folder.is_some() && self.state.live {
@@ -6120,7 +6120,7 @@ impl App {
                 {
                     let (_, left) = logo.frame(now);
                     let next =
-                        norbanner_core::anim::next_tick(left, crate::pace::frame(LOGO_EVERY));
+                        argentwin_core::anim::next_tick(left, crate::pace::frame(LOGO_EVERY));
                     // SAFETY: Retimes our own window's timer.
                     unsafe { SetTimer(Some(self.control), TIMER_LOGO, next, None) };
                 }
@@ -6351,7 +6351,7 @@ impl App {
                     self.show_osd();
                 }
             }
-            WM_NETWORK => self.state.network = Some(norbanner_shell::status::network()),
+            WM_NETWORK => self.state.network = Some(argentwin_shell::status::network()),
             WM_BLUETOOTH => {
                 self.state.bluetooth = self.bluetooth.as_ref().map(bluetooth::Monitor::is_on)
             }
@@ -6522,7 +6522,7 @@ impl App {
                         Err(error) => {
                             let error = error.to_string();
                             if self.claude_quota_error_logged.as_deref() != Some(error.as_str()) {
-                                norbanner_shell::log::line(&format!("claude quota: {error}"));
+                                argentwin_shell::log::line(&format!("claude quota: {error}"));
                                 self.claude_quota_error_logged = Some(error);
                             }
                             self.state.claude_quota.clone()
@@ -6557,7 +6557,7 @@ impl App {
                     if let Some((old, before)) = &self.state.logo {
                         for i in 0..before.frames.len() {
                             paint::forget_image(crate::state::image_key(
-                                &norbanner_core::anim::logo_key(*old, i),
+                                &argentwin_core::anim::logo_key(*old, i),
                             ));
                         }
                     }
@@ -6664,7 +6664,7 @@ impl App {
                     self.mark_all_dirty();
                 }
                 Work::WifiJoined(ssid, outcome) => {
-                    use norbanner_shell::wifi::Outcome;
+                    use argentwin_shell::wifi::Outcome;
                     let view = &mut self.state.wifi;
                     view.joining = None;
                     match outcome {
@@ -6757,7 +6757,7 @@ impl App {
                         }
                         Err(error) => {
                             if self.weather_error_logged.as_deref() != Some(error.as_str()) {
-                                norbanner_shell::log::line(&format!(
+                                argentwin_shell::log::line(&format!(
                                     "weather lookup failed: {error}"
                                 ));
                                 self.weather_error_logged = Some(error.clone());
@@ -6811,9 +6811,9 @@ impl App {
         if wanted == self.spectrum.is_some() {
             return;
         }
-        self.spectrum = wanted.then(norbanner_shell::spectrum::Spectrum::start);
+        self.spectrum = wanted.then(argentwin_shell::spectrum::Spectrum::start);
         if !wanted {
-            self.state.spectrum = norbanner_shell::spectrum::Frame::default();
+            self.state.spectrum = argentwin_shell::spectrum::Frame::default();
             for screen in &mut self.screens {
                 screen.dirty = true;
             }
@@ -6845,9 +6845,9 @@ impl App {
             if still {
                 self.gpu.rest();
             }
-            norbanner_shell::power::release_heap();
+            argentwin_shell::power::release_heap();
             if still {
-                norbanner_shell::power::trim_memory_over(REST_RAM);
+                argentwin_shell::power::trim_memory_over(REST_RAM);
             }
         }
     }
@@ -7218,7 +7218,7 @@ impl App {
             // something else there means that thing's bubble instead.
             let spot = pointer.and_then(|(x, y)| {
                 let on =
-                    |r: Option<norbanner_core::geom::Rect>| r.is_some_and(|r| r.contains(x, y));
+                    |r: Option<argentwin_core::geom::Rect>| r.is_some_and(|r| r.contains(x, y));
                 let bar = &screen.bar_state;
                 if on(bar.tray) {
                     Some(BarSpot::Tray)
@@ -7501,10 +7501,10 @@ impl App {
         if self.gpu_lost || self.quit || !self.gpu.is_lost() {
             return;
         }
-        norbanner_shell::log::line("the graphics card was lost; starting again");
+        argentwin_shell::log::line("the graphics card was lost; starting again");
         match crate::guard::request_restart(std::process::id()) {
             Ok(()) => self.gpu_lost = true,
-            Err(error) => norbanner_shell::log::line(&format!("no restart: {error:#}")),
+            Err(error) => argentwin_shell::log::line(&format!("no restart: {error:#}")),
         }
         self.quit = true;
     }
@@ -7581,7 +7581,7 @@ impl App {
                 &self.session,
                 now,
             ) {
-                norbanner_shell::log::line(&format!("could not draw: {error:#}"));
+                argentwin_shell::log::line(&format!("could not draw: {error:#}"));
                 lost |= self.gpu.is_lost();
             }
             animating |= screen.animating(now);
@@ -7606,7 +7606,7 @@ impl App {
                         crate::modules::lyrics::frame(&self.config.dashboard.lyrics_animation)
                             .max(
                                 if self.config.appearance.performance()
-                                    == norbanner_config::Performance::Max
+                                    == argentwin_config::Performance::Max
                                 {
                                     Duration::from_millis(100)
                                 } else {
@@ -7628,7 +7628,7 @@ impl App {
                 match self.after_overlay.take() {
                     Some(action) => {
                         if let Err(error) = shell_session::run_with_window(action, self.control) {
-                            norbanner_shell::log::line(&format!("session action failed: {error}"));
+                            argentwin_shell::log::line(&format!("session action failed: {error}"));
                             self.state.overlay = None;
                         }
                     }
@@ -7766,7 +7766,7 @@ impl Drop for App {
         self.screens.clear();
         // Windows' volume and brightness indicator, visible again.
         crate::flyouts::restore();
-        // Windows' desktop icons, if Norbanner's desktop hid them.
+        // Windows' desktop icons, if ArgentWin's desktop hid them.
         crate::desktop::hide_windows_icons(false);
         // Work area first: giving the taskbar back then lets Explorer
         // reserve the taskbar's strip itself.
@@ -7812,7 +7812,7 @@ fn restart_explorer() {
         .creation_flags(CREATE_NO_WINDOW)
         .status();
     if let Err(error) = std::process::Command::new("explorer.exe").spawn() {
-        norbanner_shell::log::line(&format!("could not start File Explorer again: {error}"));
+        argentwin_shell::log::line(&format!("could not start File Explorer again: {error}"));
     }
 }
 
@@ -7833,7 +7833,7 @@ fn listen_to_mouse(control: HWND) {
         unsafe { RegisterRawInputDevices(&[device], size_of::<RAWINPUTDEVICE>() as u32) };
     if let Err(error) = registered {
         // Without it the pointer poll would never run: keep it always on.
-        norbanner_shell::log::line(&format!("raw mouse input: {error}"));
+        argentwin_shell::log::line(&format!("raw mouse input: {error}"));
         NO_RAW_MOUSE.store(true, Ordering::Relaxed);
     }
 }
@@ -7953,7 +7953,7 @@ mod tests {
 
     #[test]
     fn battery_clicks_only_close_outside_the_popout() {
-        let content = norbanner_core::geom::Rect::new(100.0, 100.0, 200.0, 200.0);
+        let content = argentwin_core::geom::Rect::new(100.0, 100.0, 200.0, 200.0);
         assert!(!battery_click_outside(content, (150.0, 150.0), None));
         assert!(battery_click_outside(content, (50.0, 50.0), None));
         assert!(!battery_click_outside(

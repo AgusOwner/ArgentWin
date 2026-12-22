@@ -4,9 +4,9 @@
 use std::{cell::RefCell, sync::Arc};
 
 use anyhow::{Context, Result, bail};
-use norbanner_core::sdf::Scene;
-use norbanner_shell::icons::IconImage;
-use norbanner_theme::Color;
+use argentwin_core::sdf::Scene;
+use argentwin_shell::icons::IconImage;
+use argentwin_theme::Color;
 use windows::{
     Win32::Foundation::RECT,
     Win32::Graphics::{

@@ -4,8 +4,8 @@
 //! under the chosen one its buttons: connect or disconnect (audio devices),
 //! unpair, or pair. A link to Windows' Bluetooth settings at the foot.
 
-use norbanner_core::geom::Rect;
-use norbanner_shell::bluetooth::{Device, Kind};
+use argentwin_core::geom::Rect;
+use argentwin_shell::bluetooth::{Device, Kind};
 
 use super::wifi::{pill, spin, toggle};
 use crate::{

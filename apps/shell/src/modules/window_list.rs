@@ -5,8 +5,8 @@
 //! small player (the cover, the song, its bars and the buttons) follows the
 //! rows, taking one row's place in the cap.
 
-use norbanner_core::geom::Rect;
-use norbanner_theme::Color;
+use argentwin_core::geom::Rect;
+use argentwin_theme::Color;
 
 use crate::{
     actions::Action,
@@ -64,7 +64,7 @@ pub fn size(ui: &Ctx, app: Option<&DesktopApp>) -> (f32, f32) {
     // a wide panel there reads as a strip across the screen.
     let horizontal = matches!(
         ui.config.bar.side,
-        norbanner_config::Side::Top | norbanner_config::Side::Bottom
+        argentwin_config::Side::Top | argentwin_config::Side::Bottom
     );
     let base = if horizontal { 310.0 } else { 380.0 };
     let w = base * (t.bar_inner / 44.0) + t.padding.medium * 2.0;
@@ -225,7 +225,7 @@ pub fn draw(ui: &mut Ui, rect: Rect, app: Option<&DesktopApp>, monitor: isize) {
                 }
             }
         }
-        let mut title = norbanner_shell::tracker::title(hwnd);
+        let mut title = argentwin_shell::tracker::title(hwnd);
         if title.trim().is_empty() {
             title.clone_from(&name);
         }

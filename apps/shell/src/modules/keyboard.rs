@@ -2,7 +2,7 @@
 //! layouts installed in Windows, the one in use marked; a click on another
 //! changes to it. Win+Space shows it for a moment as it goes to the next.
 
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 
 use crate::{
     actions::Action,

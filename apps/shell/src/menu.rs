@@ -1,10 +1,10 @@
-//! Right-click menus, drawn by Norbanner (see `popup`): its own entries
+//! Right-click menus, drawn by ArgentWin (see `popup`): its own entries
 //! and, for files and the desktop, Windows' own commands (Open with, Send
 //! to, New, Paste…) read from the menu Windows builds for them.
 
 use std::sync::Arc;
 
-use norbanner_theme::Palette;
+use argentwin_theme::Palette;
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
@@ -50,7 +50,7 @@ pub struct Ctx<'a> {
     pub gpu: &'a Gpu,
     pub palette: Palette,
     /// The liquid glass theme's tint and colour, while it is on.
-    pub glass: Option<(f32, norbanner_theme::Color)>,
+    pub glass: Option<(f32, argentwin_theme::Color)>,
     /// The desktop moves: the glass shows it live.
     pub moving: bool,
     /// The rounding scale every corner's radius is multiplied by.
@@ -174,7 +174,7 @@ fn handle(menu: &IContextMenu2, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRE
 }
 
 /// Shows Windows' own commands for `target` (as Explorer does) in
-/// Norbanner's menu, with `ours` on top, and runs the Windows command
+/// ArgentWin's menu, with `ours` on top, and runs the Windows command
 /// chosen.
 pub fn show_shell(
     ctx: Ctx,
@@ -314,7 +314,7 @@ unsafe fn invoke(shell: &IContextMenu, owner: HWND, command: u32, at: POINT) -> 
     ShellChoice::Done
 }
 
-/// The lines of a Windows menu as Norbanner's menu shows them: labels
+/// The lines of a Windows menu as ArgentWin's menu shows them: labels
 /// without their `&` keys, icons, check marks, submenus to fill on opening.
 unsafe fn read(menu: HMENU) -> Vec<Node> {
     let mut items: Vec<Node> = Vec::new();
@@ -352,7 +352,7 @@ unsafe fn read(menu: HMENU) -> Vec<Node> {
             items.push(Node {
                 id: info.wID,
                 label,
-                image: norbanner_shell::icons::menu_bitmap(info.hbmpItem.0 as isize).map(Arc::new),
+                image: argentwin_shell::icons::menu_bitmap(info.hbmpItem.0 as isize).map(Arc::new),
                 checked: state & MFS_CHECKED.0 != 0,
                 disabled: state & MFS_DISABLED.0 != 0,
                 bold: state & MFS_DEFAULT.0 != 0,

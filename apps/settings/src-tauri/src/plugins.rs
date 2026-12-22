@@ -1,9 +1,9 @@
 //! The Plugins page: programs from GitHub or the computer that the launcher
-//! opens too (see `norbanner_shell::plugins`).
+//! opens too (see `argentwin_shell::plugins`).
 
 use std::path::Path;
 
-use norbanner_shell::{
+use argentwin_shell::{
     launcher,
     plugins::{self, Plugin},
     shell_link,

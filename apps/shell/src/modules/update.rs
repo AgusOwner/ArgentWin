@@ -1,4 +1,4 @@
-//! A bubble out of the bar's lower end while a newer Norbanner is out: its
+//! A bubble out of the bar's lower end while a newer ArgentWin is out: its
 //! version and two choices, "Update now" (Settings downloads and installs
 //! it in the background while the bubble shows how far it got) and
 //! "Later" (the bubble goes, and comes back after a while: the update is
@@ -6,7 +6,7 @@
 //! the network itself: Settings, started in the background once a day,
 //! tells it.
 
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 
 use crate::{
     actions::Action,
@@ -24,11 +24,11 @@ pub enum UpdateStatus {
     Offered,
     /// Being downloaded: how much of it, 0–1.
     Downloading(f32),
-    /// Downloaded; the installer runs (and restarts Norbanner).
+    /// Downloaded; the installer runs (and restarts ArgentWin).
     Installing,
     /// Downloading or installing failed.
     Failed,
-    /// Norbanner was just updated to this version.
+    /// ArgentWin was just updated to this version.
     Done,
 }
 
@@ -93,7 +93,7 @@ pub fn draw(ui: &mut Ui, rect: Rect) {
         pal.on_surface_variant,
     );
     ui.p.text(
-        &format!("Norbanner {version}"),
+        &format!("ArgentWin {version}"),
         Rect::new(text_x, area.y + side * 0.45, text_w, side * 0.55),
         TextStyle::new(t.font.normal).weight(600.0),
         pal.on_surface,

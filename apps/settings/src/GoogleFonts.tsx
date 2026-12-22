@@ -20,7 +20,7 @@ export interface GoogleFontsTexts {
 }
 
 /** Tells the font pickers to read the installed fonts again. */
-export const FONTS_CHANGED = "norbanner-fonts-changed";
+export const FONTS_CHANGED = "argentwin-fonts-changed";
 
 /** Search Google Fonts and install a family for this user, then use it. */
 export function GoogleFonts({ t, onUse }: { t: GoogleFontsTexts; onUse: (family: string) => void }) {

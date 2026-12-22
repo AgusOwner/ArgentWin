@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Measures Norbanner resource usage.
+  Measures ArgentWin resource usage.
 
 .DESCRIPTION
   Starts a release build of the dock, measures startup time, then records memory,
@@ -11,10 +11,10 @@
   computer is in use. CPU measurements are more reliable while the computer is idle.
 
 .EXAMPLE
-  cargo build --release -p norbanner; ./scripts/measure.ps1
+  cargo build --release -p argentwin; ./scripts/measure.ps1
 #>
 param(
-    [string]$Exe = (Join-Path $env:USERPROFILE '.cargo-target\norbanner\release\norbanner.exe'),
+    [string]$Exe = (Join-Path $env:USERPROFILE '.cargo-target\argentwin\release\argentwin.exe'),
     [int]$IdleSeconds = 10,
     # Startup work (icon cache, taskbar, status watches) settles over the first
     # seconds; sampling earlier counts it as idle use.
@@ -24,27 +24,27 @@ $ErrorActionPreference = 'Stop'
 
 Add-Type @'
 using System; using System.Runtime.InteropServices;
-public static class NorbannerMeasure {
+public static class ArgentWinMeasure {
   [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr p, uint flags);
 }
 '@
 
-if (-not (Test-Path $Exe)) { throw "No existe $Exe. Compila antes: cargo build --release -p norbanner" }
-if (Get-Process norbanner -ErrorAction SilentlyContinue) { throw 'Ya hay un dock en marcha: ciérralo con `norbanner --quit`.' }
+if (-not (Test-Path $Exe)) { throw "No existe $Exe. Compila antes: cargo build --release -p argentwin" }
+if (Get-Process argentwin -ErrorAction SilentlyContinue) { throw 'Ya hay un dock en marcha: ciérralo con `argentwin --quit`.' }
 
 $clock = [Diagnostics.Stopwatch]::StartNew()
 Start-Process $Exe -WindowStyle Hidden | Out-Null
 $visibleMs = $null
 while ($clock.ElapsedMilliseconds -lt 10000) {
-    $h = [NorbannerMeasure]::FindWindow('NorbannerWindow', [NullString]::Value)
-    if ($h -ne [IntPtr]::Zero -and [NorbannerMeasure]::IsWindowVisible($h)) { $visibleMs = $clock.ElapsedMilliseconds; break }
+    $h = [ArgentWinMeasure]::FindWindow('ArgentWinWindow', [NullString]::Value)
+    if ($h -ne [IntPtr]::Zero -and [ArgentWinMeasure]::IsWindowVisible($h)) { $visibleMs = $clock.ElapsedMilliseconds; break }
     Start-Sleep -Milliseconds 5
 }
 
 Start-Sleep -Seconds $WarmSeconds   # Let startup and memory trimming finish.
-$procs = Get-CimInstance Win32_Process -Filter "Name='norbanner.exe'"
+$procs = Get-CimInstance Win32_Process -Filter "Name='argentwin.exe'"
 $cpuBefore = @{}
 foreach ($p in $procs) { $cpuBefore[$p.ProcessId] = (Get-Process -Id $p.ProcessId).TotalProcessorTime }
 Start-Sleep -Seconds $IdleSeconds
@@ -61,8 +61,8 @@ $rows = foreach ($p in $procs) {
         'CPU en reposo (ms)'  = [math]::Round(($proc.TotalProcessorTime - $cpuBefore[$p.ProcessId]).TotalMilliseconds, 1)
         Hilos                 = $proc.Threads.Count
         Handles               = $proc.HandleCount
-        GDI                   = [NorbannerMeasure]::GetGuiResources($proc.Handle, 0)
-        USER                  = [NorbannerMeasure]::GetGuiResources($proc.Handle, 1)
+        GDI                   = [ArgentWinMeasure]::GetGuiResources($proc.Handle, 0)
+        USER                  = [ArgentWinMeasure]::GetGuiResources($proc.Handle, 1)
     }
 }
 

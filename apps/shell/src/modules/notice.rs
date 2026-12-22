@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 
 use crate::{icons, render::paint::TextStyle, ui::Ui};
 

@@ -1,5 +1,5 @@
 [package]
-name = "norbanner-splash"
+name = "argentwin-splash"
 description = "The animated window the installer shows"
 version.workspace = true
 edition.workspace = true

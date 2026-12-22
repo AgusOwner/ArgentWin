@@ -4,7 +4,7 @@
 //! app forward; a right-click opens its menu (open, show in its folder,
 //! close).
 
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 
 use crate::{
     actions::Action,

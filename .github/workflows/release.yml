@@ -45,7 +45,7 @@ jobs:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
         run: |
           $version = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).packages |
-            Where-Object name -eq 'norbanner' | Select-Object -ExpandProperty version
+            Where-Object name -eq 'argentwin' | Select-Object -ExpandProperty version
           $lane = ./scripts/Get-ReleaseSigningMode.ps1 -EventName $env:GITHUB_EVENT_NAME `
             -Version $version -RefName $env:GITHUB_REF_NAME `
             -Organization $env:SIGNPATH_ORGANIZATION_ID -Project $env:SIGNPATH_PROJECT_SLUG `
@@ -72,8 +72,8 @@ jobs:
         if: env.SIGNING_MODE == 'UnsignedTest'
         uses: actions/upload-artifact@v7
         with:
-          name: norbanner-unsigned-test-${{ env.VERSION }}
-          path: target/release/bundle/nsis/Norbanner_${{ env.VERSION }}_x64-setup.exe
+          name: argentwin-unsigned-test-${{ env.VERSION }}
+          path: target/release/bundle/nsis/ArgentWin_${{ env.VERSION }}_x64-setup.exe
           if-no-files-found: error
           retention-days: 7
 
@@ -89,8 +89,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force sign/binaries | Out-Null
-          Copy-Item target/release/norbanner-settings.exe sign/binaries/
-          Copy-Item apps/settings/src-tauri/binaries/norbanner-x86_64-pc-windows-msvc.exe sign/binaries/norbanner.exe
+          Copy-Item target/release/argentwin-settings.exe sign/binaries/
+          Copy-Item apps/settings/src-tauri/binaries/argentwin-x86_64-pc-windows-msvc.exe sign/binaries/argentwin.exe
 
       - name: Upload the programs to sign
         if: env.SIGNING_MODE == 'Test' || env.SIGNING_MODE == 'Production'
@@ -124,7 +124,7 @@ jobs:
         run: |
           ./scripts/Assert-Authenticode.ps1 -Mode $env:SIGNING_MODE `
             -ProductionThumbprint $env:PRODUCTION_THUMBPRINT -ReportDirectory sign/verification-binaries `
-            -Path sign/binaries-signed/norbanner.exe,sign/binaries-signed/norbanner-settings.exe
+            -Path sign/binaries-signed/argentwin.exe,sign/binaries-signed/argentwin-settings.exe
 
       # Tauri marks the settings program while bundling; it is already marked
       # from the first build, so bundling again keeps the signature intact
@@ -136,8 +136,8 @@ jobs:
         env:
           PRODUCTION_THUMBPRINT: ${{ vars.SIGNPATH_PRODUCTION_CERTIFICATE_THUMBPRINT }}
         run: |
-          Copy-Item sign/binaries-signed/norbanner-settings.exe target/release/ -Force
-          Copy-Item sign/binaries-signed/norbanner.exe apps/settings/src-tauri/binaries/norbanner-x86_64-pc-windows-msvc.exe -Force
+          Copy-Item sign/binaries-signed/argentwin-settings.exe target/release/ -Force
+          Copy-Item sign/binaries-signed/argentwin.exe apps/settings/src-tauri/binaries/argentwin-x86_64-pc-windows-msvc.exe -Force
           '{ "bundle": { "createUpdaterArtifacts": false } }' | Set-Content -Encoding ascii no-updater.json
           Push-Location apps/settings
           pnpm tauri bundle --bundles nsis --config src-tauri/tauri.bundle.conf.json --config ../../no-updater.json
@@ -145,9 +145,9 @@ jobs:
           Pop-Location
           ./scripts/Assert-Authenticode.ps1 -Mode $env:SIGNING_MODE `
             -ProductionThumbprint $env:PRODUCTION_THUMBPRINT -ReportDirectory sign/verification-bundled `
-            -Path target/release/norbanner-settings.exe,apps/settings/src-tauri/binaries/norbanner-x86_64-pc-windows-msvc.exe
+            -Path target/release/argentwin-settings.exe,apps/settings/src-tauri/binaries/argentwin-x86_64-pc-windows-msvc.exe
           New-Item -ItemType Directory -Force sign/installer | Out-Null
-          Copy-Item "target/release/bundle/nsis/Norbanner_${env:VERSION}_x64-setup.exe" sign/installer/Norbanner-Setup.exe
+          Copy-Item "target/release/bundle/nsis/ArgentWin_${env:VERSION}_x64-setup.exe" sign/installer/ArgentWin-Setup.exe
 
       - name: Upload the installer to sign
         if: env.SIGNING_MODE == 'Test' || env.SIGNING_MODE == 'Production'
@@ -178,8 +178,8 @@ jobs:
         env:
           PRODUCTION_THUMBPRINT: ${{ vars.SIGNPATH_PRODUCTION_CERTIFICATE_THUMBPRINT }}
         run: |
-          $setup = (Resolve-Path "target/release/bundle/nsis").Path + "/Norbanner_${env:VERSION}_x64-setup.exe"
-          Copy-Item sign/installer-signed/Norbanner-Setup.exe $setup -Force
+          $setup = (Resolve-Path "target/release/bundle/nsis").Path + "/ArgentWin_${env:VERSION}_x64-setup.exe"
+          Copy-Item sign/installer-signed/ArgentWin-Setup.exe $setup -Force
           ./scripts/Assert-Authenticode.ps1 -Mode $env:SIGNING_MODE `
             -ProductionThumbprint $env:PRODUCTION_THUMBPRINT -ReportDirectory sign/verification-installer -Path $setup
 
@@ -190,7 +190,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          $setup = (Resolve-Path "target/release/bundle/nsis").Path + "/Norbanner_${env:VERSION}_x64-setup.exe"
+          $setup = (Resolve-Path "target/release/bundle/nsis").Path + "/ArgentWin_${env:VERSION}_x64-setup.exe"
           Push-Location apps/settings
           pnpm tauri signer sign --app-version $env:VERSION $setup
           if ($LASTEXITCODE) { throw 'tauri signer sign failed' }
@@ -224,7 +224,7 @@ jobs:
         run: |
           @'
           SignPath is not configured. This manual run built an unsigned test installer.
-          Download the norbanner-unsigned-test artifact from this run.
+          Download the argentwin-unsigned-test artifact from this run.
           No release, Authenticode signing, antivirus release analysis or updater signature was produced.
           '@ >> $env:GITHUB_STEP_SUMMARY
 
@@ -247,7 +247,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/Assert-ReleaseAntivirus.ps1 -ReportDirectory antivirus-report -Path `
-            target/release/norbanner-settings.exe,apps/settings/src-tauri/binaries/norbanner-x86_64-pc-windows-msvc.exe,apps/settings/src-tauri/binaries/norbanner-splash.exe,"target/release/bundle/nsis/Norbanner_${env:VERSION}_x64-setup.exe"
+            target/release/argentwin-settings.exe,apps/settings/src-tauri/binaries/argentwin-x86_64-pc-windows-msvc.exe,apps/settings/src-tauri/binaries/argentwin-splash.exe,"target/release/bundle/nsis/ArgentWin_${env:VERSION}_x64-setup.exe"
 
       - name: Keep antivirus verification evidence
         if: always() && (env.SIGNING_MODE == 'Production' || env.SIGNING_MODE == 'Unsigned')
@@ -258,17 +258,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      # latest.json is what the in-app updater reads; Norbanner-Setup.exe is a
+      # latest.json is what the in-app updater reads; ArgentWin-Setup.exe is a
       # stable name for the website's "latest" download link.
       - name: Prepare release files
         if: env.SIGNING_MODE == 'Production' || env.SIGNING_MODE == 'Unsigned'
         shell: pwsh
         run: |
           $nsis = 'target/release/bundle/nsis'
-          $setup = "Norbanner_${env:VERSION}_x64-setup.exe"
+          $setup = "ArgentWin_${env:VERSION}_x64-setup.exe"
           New-Item -ItemType Directory -Force upload | Out-Null
           Copy-Item "$nsis/$setup" upload/
-          Copy-Item "$nsis/$setup" upload/Norbanner-Setup.exe
+          Copy-Item "$nsis/$setup" upload/ArgentWin-Setup.exe
 
           # The updater's signature (.sig) comes from the Tauri key, not from
           # Windows code signing, so unsigned releases have it too: publish
@@ -325,7 +325,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create $env:GITHUB_REF_NAME (Get-ChildItem upload).FullName `
-            --latest --notes-file notes.md --title "Norbanner $env:GITHUB_REF_NAME"
+            --latest --notes-file notes.md --title "ArgentWin $env:GITHUB_REF_NAME"
 
       # Announces the new version on Discord, each language in its own channel:
       # English to the changelog channel, Spanish to the news channel, one line

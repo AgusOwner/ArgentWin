@@ -1,11 +1,11 @@
 //! What a frame costs, off the screen, with the user's own settings:
-//! `cargo test --release -p norbanner frame_cost -- --ignored --nocapture`.
+//! `cargo test --release -p argentwin frame_cost -- --ignored --nocapture`.
 
 use std::{sync::Arc, time::Duration};
 
 use anyhow::Context;
-use norbanner_shell::wallpaper;
-use norbanner_theme::{Theme, Variant};
+use argentwin_shell::wallpaper;
+use argentwin_theme::{Theme, Variant};
 use windows::Win32::System::Threading::GetCurrentThread;
 
 use super::*;
@@ -64,17 +64,17 @@ fn stage() -> Result<Stage> {
         )
     };
     register_class()?;
-    let (config, _) = norbanner_config::load_or_default(&norbanner_config::default_path());
+    let (config, _) = argentwin_config::load_or_default(&argentwin_config::default_path());
     let (w, _) = SIZE;
     let wall = wallpaper::current()
         .and_then(|path| wallpaper::full(&path, w as u32))
         .context("no wallpaper")?;
-    let source = norbanner_theme::source_from_pixels(&wallpaper::pixels_of(&wall)).unwrap_or(0);
+    let source = argentwin_theme::source_from_pixels(&wallpaper::pixels_of(&wall)).unwrap_or(0);
     let mut palette = Theme::from_source(source, true, Variant::Fidelity).palette;
     if config.theme.liquid_glass {
         palette = palette.liquid(true);
     }
-    let apps = norbanner_shell::apps::list();
+    let apps = argentwin_shell::apps::list();
     let mut launcher = LauncherState::default();
     launcher.refresh(&apps, &config);
     let mut song = crate::media::Track::default();
@@ -102,7 +102,7 @@ fn stage() -> Result<Stage> {
         media: Some(song),
         cover_color: Some(palette.primary),
         lyrics: Some(LyricsView {
-            lines: Arc::new(norbanner_core::lyrics::parse(&lrc)),
+            lines: Arc::new(argentwin_core::lyrics::parse(&lrc)),
             current: Some(0),
             previous: None,
             changed: Instant::now(),
@@ -328,7 +328,7 @@ fn frame_cost() -> Result<()> {
         }
         pictures.push(screen.surface.pixels(&gpu)?);
     }
-    if let Some(folder) = std::env::var_os("NORBANNER_PREVIEW") {
+    if let Some(folder) = std::env::var_os("ARGENTWIN_PREVIEW") {
         std::fs::write(
             std::path::Path::new(&folder).join("desk.bgra"),
             &pictures[1].bgra,
@@ -361,7 +361,7 @@ fn memory() -> (f64, f64) {
 }
 
 /// What the shell holds in memory as it starts and stays still:
-/// `cargo test --release -p norbanner memory_held -- --ignored --nocapture`.
+/// `cargo test --release -p argentwin memory_held -- --ignored --nocapture`.
 #[test]
 #[ignore = "measures; needs a GPU and the user's settings"]
 fn memory_held() -> Result<()> {
@@ -451,7 +451,7 @@ fn memory_held() -> Result<()> {
     draw(&state, 300)?;
     say("300 frames");
     if let Some((number, wall)) = state.wallpaper.clone() {
-        let cut = norbanner_shell::subject::Subject::find(&wall);
+        let cut = argentwin_shell::subject::Subject::find(&wall);
         println!("subject: {}", cut.is_some());
         state.subject = Some((number, cut.map(Arc::new)));
     }
@@ -473,11 +473,11 @@ fn memory_held() -> Result<()> {
     draw(&state, 10)?;
     say("the welcome, gone");
     gpu.rest();
-    norbanner_shell::power::release_heap();
+    argentwin_shell::power::release_heap();
     say("after a rest");
     draw(&state, 20)?;
     say("20 frames more");
-    if std::env::var_os("NORBANNER_HOLD").is_some() {
+    if std::env::var_os("ARGENTWIN_HOLD").is_some() {
         println!("process {}", std::process::id());
         std::thread::sleep(Duration::from_secs(45));
         say("a while later");
@@ -487,7 +487,7 @@ fn memory_held() -> Result<()> {
 
 /// The largest difference between two pictures, and how many bytes differ
 /// by more than 2.
-fn apart(pictures: &[norbanner_shell::icons::IconImage]) -> (u8, usize) {
+fn apart(pictures: &[argentwin_shell::icons::IconImage]) -> (u8, usize) {
     let pairs = || pictures[0].bgra.iter().zip(&pictures[1].bgra);
     (
         pairs().map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0),

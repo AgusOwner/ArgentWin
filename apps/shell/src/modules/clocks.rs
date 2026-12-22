@@ -5,9 +5,9 @@
 
 use std::f32::consts::{PI, TAU};
 
-use norbanner_config::Widget;
-use norbanner_core::geom::Rect;
-use norbanner_theme::Color;
+use argentwin_config::Widget;
+use argentwin_core::geom::Rect;
+use argentwin_theme::Color;
 
 use crate::{
     render::paint::TextStyle,
@@ -915,7 +915,7 @@ pub fn depth_note(ui: &Ui, r: Rect, bounds: Rect) -> Option<&'static str> {
 }
 
 /// Whether any of `subject`, its picture laid over `bounds`, falls in `r`.
-fn subject_under(subject: &norbanner_shell::subject::Subject, r: Rect, bounds: Rect) -> bool {
+fn subject_under(subject: &argentwin_shell::subject::Subject, r: Rect, bounds: Rect) -> bool {
     const LOOKS: usize = 24;
     let (iw, ih) = (subject.width as f32, subject.height as f32);
     let scale = (bounds.w / iw).max(bounds.h / ih);
@@ -953,7 +953,7 @@ mod tests {
     #[test]
     fn the_subject_is_found_where_it_shows() {
         // On the right half of a picture as wide as the screen's half.
-        let subject = norbanner_shell::subject::Subject::from_shape(10, 10, |x, _| x > 0.5);
+        let subject = argentwin_shell::subject::Subject::from_shape(10, 10, |x, _| x > 0.5);
         let bounds = Rect::new(0.0, 0.0, 200.0, 100.0);
         let under = |x| subject_under(&subject, Rect::new(x, 20.0, 60.0, 40.0), bounds);
         assert!(!under(10.0));

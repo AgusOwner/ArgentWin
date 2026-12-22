@@ -11,9 +11,9 @@
 //! row, so a frame with the mixer open stays cheap. Shading comes from the
 //! theme's surfaces, with the accent kept for state and controls.
 
-use norbanner_core::geom::Rect;
-use norbanner_shell::audio_devices::Device;
-use norbanner_theme::Color;
+use argentwin_core::geom::Rect;
+use argentwin_shell::audio_devices::Device;
+use argentwin_theme::Color;
 
 use crate::{
     actions::Action,

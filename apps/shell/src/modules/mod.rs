@@ -31,7 +31,7 @@ pub mod window_list;
 
 use std::time::Instant;
 
-use norbanner_core::{
+use argentwin_core::{
     anim::{Anim, Curve},
     geom::Rect,
     sdf::Blob,
@@ -46,13 +46,13 @@ pub enum Edge {
     Left,
 }
 
-impl From<norbanner_config::Side> for Edge {
-    fn from(side: norbanner_config::Side) -> Self {
+impl From<argentwin_config::Side> for Edge {
+    fn from(side: argentwin_config::Side) -> Self {
         match side {
-            norbanner_config::Side::Left => Edge::Left,
-            norbanner_config::Side::Right => Edge::Right,
-            norbanner_config::Side::Top => Edge::Top,
-            norbanner_config::Side::Bottom => Edge::Bottom,
+            argentwin_config::Side::Left => Edge::Left,
+            argentwin_config::Side::Right => Edge::Right,
+            argentwin_config::Side::Top => Edge::Top,
+            argentwin_config::Side::Bottom => Edge::Bottom,
         }
     }
 }

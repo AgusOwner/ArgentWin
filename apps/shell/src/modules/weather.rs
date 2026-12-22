@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 
 use crate::{actions::Action, render::paint::TextStyle, state::format_date, strings::word, ui::Ui};
 
@@ -675,7 +675,7 @@ fn condition(ui: &mut Ui, rect: Rect, kind: crate::weather::Kind, is_day: bool) 
     }
 }
 
-fn cloud(ui: &mut Ui, cx: f32, cy: f32, radius: f32, colour: norbanner_theme::Color) {
+fn cloud(ui: &mut Ui, cx: f32, cy: f32, radius: f32, colour: argentwin_theme::Color) {
     ui.p.circle(cx - radius * 0.55, cy, radius * 0.55, colour);
     ui.p.circle(cx, cy - radius * 0.25, radius * 0.72, colour);
     ui.p.circle(cx + radius * 0.55, cy, radius * 0.55, colour);

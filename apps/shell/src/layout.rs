@@ -2,7 +2,7 @@
 //! horizontal or vertical, so a strip of items (the bar) is described once
 //! and drawn the same way on any edge.
 
-use norbanner_core::geom::Rect;
+use argentwin_core::geom::Rect;
 
 /// The direction items run in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

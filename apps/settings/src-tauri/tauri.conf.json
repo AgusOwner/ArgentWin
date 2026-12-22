@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Norbanner",
-  "identifier": "app.norbanner.settings",
+  "productName": "ArgentWin",
+  "identifier": "app.argentwin.settings",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Norbanner",
+        "title": "ArgentWin",
         "width": 780,
         "height": 560,
         "minWidth": 680,
@@ -40,7 +40,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBBODREMTZFRDAwNUIzM0IKUldRN3N3WFFidEdFQ3VEYm1uYytNSTlTTGM3V0t5UlQxcVpBc0NWMW5qYWNQenA5amVPRmxjSlIK",
       "endpoints": [
-        "https://github.com/NobodyNot543/Norbanner/releases/latest/download/latest.json"
+        "https://github.com/AgusOwner/ArgentWin/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

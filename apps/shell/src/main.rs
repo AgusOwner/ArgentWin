@@ -1,4 +1,4 @@
-//! Norbanner: a Caelestia-style desktop shell for Windows.
+//! ArgentWin: a Caelestia-style desktop shell for Windows.
 //!
 //! A frame around every screen, a vertical bar on the left and drawers that
 //! grow out of the frame's edges (dashboard at the top, launcher at the
@@ -6,16 +6,16 @@
 //! You from the wallpaper.
 //!
 //! Usage:
-//! - `norbanner`                      starts the shell
-//! - `norbanner shell <command>`      sends a command to the running shell,
-//!   e.g. `norbanner shell drawers toggle launcher`
-//!   or `norbanner shell desktop edit on`
-//! - `norbanner --quit`               closes the running shell
-//! - `norbanner --restore`            restores the Windows taskbar and work area
-//! - `norbanner --recover`            replaces a stuck shell with a fresh one
-//! - `norbanner --autostart on|off`   starts the shell with Windows, or not
-//! - `norbanner --guard <pid>`        internal watchdog process
-//! - `norbanner --claude-status [--tee]` saves the Claude Code plan quota from
+//! - `argentwin`                      starts the shell
+//! - `argentwin shell <command>`      sends a command to the running shell,
+//!   e.g. `argentwin shell drawers toggle launcher`
+//!   or `argentwin shell desktop edit on`
+//! - `argentwin --quit`               closes the running shell
+//! - `argentwin --restore`            restores the Windows taskbar and work area
+//! - `argentwin --recover`            replaces a stuck shell with a fresh one
+//! - `argentwin --autostart on|off`   starts the shell with Windows, or not
+//! - `argentwin --guard <pid>`        internal watchdog process
+//! - `argentwin --claude-status [--tee]` saves the Claude Code plan quota from
 //!   the status-line input; `--tee` passes the input through unchanged
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -61,7 +61,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use norbanner_shell::{autostart, shell_link, taskbar, workarea};
+use argentwin_shell::{autostart, shell_link, taskbar, workarea};
 use windows::{
     Win32::{
         Foundation::{ERROR_ALREADY_EXISTS, GetLastError},
@@ -138,7 +138,7 @@ fn main() -> Result<()> {
             return match args.get(1).map(String::as_str) {
                 Some("on") => Ok(autostart::set(Some(&exe.display().to_string()))?),
                 Some("off") => Ok(autostart::set(None)?),
-                _ => bail!("usage: norbanner --autostart on|off"),
+                _ => bail!("usage: argentwin --autostart on|off"),
             };
         }
         Some("shell") => {
@@ -146,7 +146,7 @@ fn main() -> Result<()> {
             return match shell_link::send(&command) {
                 Some(1) => Ok(()),
                 Some(_) => bail!("the shell does not know `{command}`"),
-                None => bail!("Norbanner is not running"),
+                None => bail!("ArgentWin is not running"),
             };
         }
         Some("--claude-status") => {
@@ -154,13 +154,13 @@ fn main() -> Result<()> {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |since| since.as_secs() as i64);
             let tee = args.get(1).is_some_and(|arg| arg == "--tee");
-            let path = norbanner_config::quota::default_path();
+            let path = argentwin_config::quota::default_path();
             let stdin = io::stdin().lock();
             if let Err(error) =
-                norbanner_config::quota::capture(stdin, &mut io::stdout().lock(), tee, &path, now)
+                argentwin_config::quota::capture(stdin, &mut io::stdout().lock(), tee, &path, now)
             {
-                norbanner_shell::log::line(&format!("claude status: {error}"));
-                norbanner_shell::log::flush();
+                argentwin_shell::log::line(&format!("claude status: {error}"));
+                argentwin_shell::log::flush();
             }
             return Ok(());
         }
@@ -199,12 +199,12 @@ fn run(recovered: Option<u32>) -> Result<()> {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         // Drag and drop with other programs.
         if let Err(error) = windows::Win32::System::Ole::OleInitialize(None) {
-            norbanner_shell::log::line(&format!("drag and drop: {error}"));
+            argentwin_shell::log::line(&format!("drag and drop: {error}"));
         }
     }
     // One shell per session.
     // SAFETY: The mutex lives until the process exits.
-    let _mutex = unsafe { Owned::new(CreateMutexW(None, true, w!("Local\\Norbanner.Shell"))?) };
+    let _mutex = unsafe { Owned::new(CreateMutexW(None, true, w!("Local\\ArgentWin.Shell"))?) };
     // SAFETY: Reads the error of the call just made.
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         // Already running: a second launch opens the launcher, like a dock
@@ -213,9 +213,9 @@ fn run(recovered: Option<u32>) -> Result<()> {
         return Ok(());
     }
     let guard = guard::spawn(recovered.unwrap_or(0))
-        .map_err(|error| norbanner_shell::log::line(&format!("no watchdog: {error:#}")))
+        .map_err(|error| argentwin_shell::log::line(&format!("no watchdog: {error:#}")))
         .ok();
-    norbanner_shell::log::line("shell starting");
+    argentwin_shell::log::line("shell starting");
     let mut message = MSG::default();
     // Ensure the UI thread has a message queue before a console control event
     // can post WM_QUIT to it.
@@ -277,6 +277,6 @@ fn run(recovered: Option<u32>) -> Result<()> {
         guard.say_farewell();
     }
     drop(app);
-    norbanner_shell::log::flush();
+    argentwin_shell::log::flush();
     Ok(())
 }

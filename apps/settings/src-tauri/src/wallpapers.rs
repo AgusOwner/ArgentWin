@@ -103,7 +103,7 @@ fn with_desktop<T>(
 
 fn cache_dir() -> Result<PathBuf, String> {
     env::var_os("LOCALAPPDATA")
-        .map(|root| PathBuf::from(root).join("Norbanner").join("Wallpapers"))
+        .map(|root| PathBuf::from(root).join("ArgentWin").join("Wallpapers"))
         .ok_or_else(|| "The local application data folder is unavailable".into())
 }
 
@@ -244,7 +244,7 @@ pub async fn apply_wallpaper_file(path: String) -> Result<(), String> {
 /// desktop to it then.
 #[tauri::command]
 pub fn wallpaper_engine_running() -> bool {
-    norbanner_shell::wallpaper::engine_showing().is_some()
+    argentwin_shell::wallpaper::engine_showing().is_some()
 }
 
 /// Puts Windows' own desktop back (a solid colour): the gallery's "off".
@@ -274,7 +274,7 @@ pub async fn clear_wallpaper() -> Result<(), String> {
 fn is_image_file(path: &Path) -> bool {
     path.is_absolute()
         && path.is_file()
-        && norbanner_shell::wallpaper::media(path) == Some(norbanner_shell::wallpaper::Media::Image)
+        && argentwin_shell::wallpaper::media(path) == Some(argentwin_shell::wallpaper::Media::Image)
 }
 
 #[cfg(test)]
@@ -287,7 +287,7 @@ mod tests {
         for id in 1..=6 {
             let asset = entry(id)?;
             assert_eq!(asset.name, format!("desktop-{id:02}.jpg"));
-            let image = norbanner_shell::imagery::decode(asset.bytes, 128, 40_000_000)
+            let image = argentwin_shell::imagery::decode(asset.bytes, 128, 40_000_000)
                 .ok_or("invalid packaged wallpaper")?;
             assert!(image.width <= 128 && image.height <= 128);
         }
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn arbitrary_ids_are_rejected_before_writes_or_system_changes() {
         let root = env::temp_dir().join(format!(
-            "norbanner-wallpaper-rejected-{}",
+            "argentwin-wallpaper-rejected-{}",
             std::process::id()
         ));
         for id in [0, 7, 255] {
@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn cache_is_durable_reused_and_repaired_and_failed_apply_is_reported() -> Result<(), String> {
         let root = env::temp_dir().join(format!(
-            "norbanner-wallpaper-cache-{}-{}",
+            "argentwin-wallpaper-cache-{}-{}",
             std::process::id(),
             TEMPORARY.fetch_add(1, Ordering::Relaxed)
         ));
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn only_existing_image_files_can_become_the_wallpaper() {
-        let dir = env::temp_dir().join(format!("norbanner-wallpaper-file-{}", std::process::id()));
+        let dir = env::temp_dir().join(format!("argentwin-wallpaper-file-{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
         let image = dir.join("photo.JPG");
         let program = dir.join("tool.exe");

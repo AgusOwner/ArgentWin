@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use norbanner_shell::wallpaper::{self, Media, media};
+use argentwin_shell::wallpaper::{self, Media, media};
 use windows::Win32::{
     Foundation::HWND,
     System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx},
@@ -119,7 +119,7 @@ impl App {
             && self.live_path().is_empty()
     }
 
-    /// The animated wallpaper, if one can show: it needs Norbanner's
+    /// The animated wallpaper, if one can show: it needs ArgentWin's
     /// desktop.
     fn live_path(&self) -> &str {
         if self.config.desktop.enabled {
@@ -163,7 +163,7 @@ impl App {
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
                 let result = wallpaper::set(&path);
                 if let Err(error) = &result {
-                    norbanner_shell::log::line(&format!("could not set the wallpaper: {error}"));
+                    argentwin_shell::log::line(&format!("could not set the wallpaper: {error}"));
                 }
                 let _ = tx.send(Work::WallpaperSet(path, result.is_ok()));
                 wake(control);

@@ -17,8 +17,8 @@
 
 use std::{f32::consts::TAU, time::Instant};
 
-use norbanner_core::geom::Rect;
-use norbanner_theme::Color;
+use argentwin_core::geom::Rect;
+use argentwin_theme::Color;
 
 use crate::{
     actions::Action,
@@ -68,7 +68,7 @@ impl Farewell {
 /// What fills the screen, and since when.
 #[derive(Clone, Copy, Debug)]
 pub enum Overlay {
-    /// The start screen: CONTINUE? YES (Norbanner) or NO (plain Windows).
+    /// The start screen: CONTINUE? YES (ArgentWin) or NO (plain Windows).
     /// `pressed` once YES was chosen; `no` while NO is selected, which
     /// holds the countdown.
     StarPlay {
@@ -775,7 +775,7 @@ fn star_play_scene(ui: &mut Ui, r: Rect, t: f32, entering: Option<f32>, no: bool
         });
     });
 
-    // CONTINUE?, the countdown in its box, then YES (Norbanner) or NO
+    // CONTINUE?, the countdown in its box, then YES (ArgentWin) or NO
     // (plain Windows): these answer the pointer and the arrows.
     let shown = ramp(t, 0.6, ENTRANCE) * scene;
     if shown <= 0.0 {
@@ -864,7 +864,7 @@ fn star_play_scene(ui: &mut Ui, r: Rect, t: f32, entering: Option<f32>, no: bool
     let top = cy + s * 0.11;
     let gap = s * 0.035;
     let answers = [
-        (word("star_yes"), "NORBANNER", false, cx - gap / 2.0 - bw),
+        (word("star_yes"), "ARGENTWIN", false, cx - gap / 2.0 - bw),
         (word("star_no"), "WINDOWS", true, cx + gap / 2.0),
     ];
     let label_cell = s * 0.0072;

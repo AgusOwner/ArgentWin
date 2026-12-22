@@ -31,7 +31,7 @@ export interface DeskTheme {
 }
 export interface Scale { scale: number }
 
-/** Mirrors `norbanner_config::Config` (`shell.json`). */
+/** Mirrors `argentwin_config::Config` (`shell.json`). */
 export interface Config {
   version: number;
   appearance: {
@@ -82,7 +82,7 @@ export interface Config {
     customIconSize?: number;
     persistent: boolean;
     scale?: number;
-    /** Image file for the logo; empty uses Norbanner's. */
+    /** Image file for the logo; empty uses ArgentWin's. */
     logo: string;
     showOnHover: boolean;
     dragThreshold: number;
@@ -129,7 +129,7 @@ export interface Config {
     brightnessIncrement: number; weatherLocation: string; useFahrenheit: boolean;
   };
   paths: { wallpaperDir: string };
-  /** Norbanner's own desktop; its widgets are arranged on the desktop itself. */
+  /** ArgentWin's own desktop; its widgets are arranged on the desktop itself. */
   desktop: {
     enabled: boolean;
     /** Desktop icon size preset. */
@@ -159,7 +159,7 @@ export interface Config {
 /** A nested partial: only what changes is sent; objects merge on save. */
 export type Patch<T> = { [K in keyof T]?: T[K] extends unknown[] ? T[K] : T[K] extends object ? Patch<T[K]> : T[K] };
 
-/** Applies `patch` to `config` the way `norbanner_config::patch` merges it. */
+/** Applies `patch` to `config` the way `argentwin_config::patch` merges it. */
 export function merge<T>(config: T, patch: Patch<T>): T {
   const out: Record<string, unknown> = { ...(config as Record<string, unknown>) };
   for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {

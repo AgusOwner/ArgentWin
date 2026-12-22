@@ -7,8 +7,8 @@
 
 use std::{sync::OnceLock, time::Instant};
 
-use norbanner_config::Config;
-use norbanner_theme::Color;
+use argentwin_config::Config;
+use argentwin_theme::Color;
 
 use crate::state::SystemState;
 

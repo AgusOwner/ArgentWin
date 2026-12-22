@@ -1,7 +1,7 @@
 //! Windows media sessions are read on a dedicated MTA worker. Event callbacks
 //! only mark the state dirty and wake the worker, even during bursts.
 
-use norbanner_shell::{icons::IconImage, imagery};
+use argentwin_shell::{icons::IconImage, imagery};
 use std::{
     sync::{
         Arc, Mutex,
@@ -216,7 +216,7 @@ impl Watch {
                 (window.clone(), state.clone(), events.clone(), seek.clone());
             let progress = progress.clone();
             thread::Builder::new()
-                .name("norbanner-media".into())
+                .name("argentwin-media".into())
                 .spawn(move || {
                     // SAFETY: This is a new thread. The apartment is kept alive
                     // until all of the worker's WinRT objects have been dropped.

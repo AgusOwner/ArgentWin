@@ -1,4 +1,4 @@
-//! Norbanner's own right-click menu: rounded, in the theme's colours, with
+//! ArgentWin's own right-click menu: rounded, in the theme's colours, with
 //! a soft shadow, icons, a hover highlight, a short fade-in, submenus and
 //! the keyboard. Windows' own commands (Open with, Send to, New…) are read
 //! from the menu Windows builds and shown the same way.
@@ -11,9 +11,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use norbanner_core::geom::Rect;
-use norbanner_shell::icons::IconImage;
-use norbanner_theme::Palette;
+use argentwin_core::geom::Rect;
+use argentwin_shell::icons::IconImage;
+use argentwin_theme::Palette;
 use windows::{
     Win32::{
         Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
@@ -121,7 +121,7 @@ impl Drop for Level {
     }
 }
 
-const CLASS: windows::core::PCWSTR = w!("NorbannerMenu");
+const CLASS: windows::core::PCWSTR = w!("ArgentWinMenu");
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // Everything is handled by the menu's own loop; the rest is default.
@@ -154,7 +154,7 @@ fn register() {
 pub struct Look {
     pub palette: Palette,
     /// The liquid glass theme's tint and colour, while it is on.
-    pub glass: Option<(f32, norbanner_theme::Color)>,
+    pub glass: Option<(f32, argentwin_theme::Color)>,
     /// The desktop moves: the glass shows it live, not a still picture.
     pub moving: bool,
     /// The rounding scale every corner's radius is multiplied by.
@@ -268,7 +268,7 @@ impl Menu<'_> {
             let hwnd = CreateWindowExW(
                 WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED,
                 CLASS,
-                w!("Norbanner menu"),
+                w!("ArgentWin menu"),
                 WS_POPUP,
                 left - margin,
                 top - margin,
@@ -295,7 +295,7 @@ impl Menu<'_> {
         };
         let live = crate::ui::live_veil(self.look.moving, card);
         let behind = self.look.glass.filter(|_| live.is_none()).and_then(|_| {
-            let image = norbanner_shell::wallpaper::snapshot(RECT {
+            let image = argentwin_shell::wallpaper::snapshot(RECT {
                 left: left - margin,
                 top: top - margin,
                 right: left - margin + ww,

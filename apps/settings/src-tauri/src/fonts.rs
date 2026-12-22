@@ -3,12 +3,12 @@
 /// Every family the system knows, sorted as the pickers show them.
 #[tauri::command]
 pub fn list_fonts() -> Vec<String> {
-    norbanner_shell::user_fonts::all_installed()
+    argentwin_shell::user_fonts::all_installed()
 }
 
 use std::sync::Mutex;
 
-use norbanner_shell::google_fonts::{self, Family};
+use argentwin_shell::google_fonts::{self, Family};
 
 /// The Google Fonts catalogue, once read in this session.
 static CATALOGUE: Mutex<Option<Vec<Family>>> = Mutex::new(None);
@@ -28,7 +28,7 @@ fn with_catalogue<R>(f: impl FnOnce(&[Family]) -> R) -> Result<R, String> {
 #[tauri::command]
 pub async fn search_google_fonts(query: String) -> Result<Vec<(Family, bool)>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let installed = norbanner_shell::user_fonts::all_installed();
+        let installed = argentwin_shell::user_fonts::all_installed();
         let query = query.trim().to_lowercase();
         with_catalogue(|families| {
             families

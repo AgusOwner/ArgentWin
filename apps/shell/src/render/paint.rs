@@ -7,9 +7,9 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-use norbanner_core::geom::Rect;
-use norbanner_shell::icons::IconImage;
-use norbanner_theme::Color;
+use argentwin_core::geom::Rect;
+use argentwin_shell::icons::IconImage;
+use argentwin_theme::Color;
 use windows::{
     Win32::Graphics::{
         Direct2D::{
@@ -49,7 +49,7 @@ use windows::Win32::Graphics::Direct2D::{
 };
 
 use super::{BlobScene, Gpu, Liquid, fonts};
-use norbanner_core::sdf::{Blob, Scene};
+use argentwin_core::sdf::{Blob, Scene};
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct3D11::{ID3D11RenderTargetView, ID3D11Texture2D};
 
@@ -65,7 +65,7 @@ pub struct TextStyle {
     pub size: f32,
     pub weight: f32,
     pub mono: bool,
-    /// A font from `norbanner_config::WIDGET_FONTS` (its index + 1); 0 is
+    /// A font from `argentwin_config::WIDGET_FONTS` (its index + 1); 0 is
     /// the theme's.
     pub face: u8,
     pub align: Align,
@@ -134,7 +134,7 @@ pub fn faces() -> Vec<String> {
     use std::time::{Duration, Instant};
     static LIST: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
     let Ok(mut list) = LIST.lock() else {
-        return norbanner_config::WIDGET_FONTS
+        return argentwin_config::WIDGET_FONTS
             .iter()
             .map(|f| (*f).to_string())
             .collect();
@@ -144,11 +144,11 @@ pub fn faces() -> Vec<String> {
     {
         return names.clone();
     }
-    let mut names: Vec<String> = norbanner_config::WIDGET_FONTS
+    let mut names: Vec<String> = argentwin_config::WIDGET_FONTS
         .iter()
         .map(|f| (*f).to_string())
         .collect();
-    for name in norbanner_shell::user_fonts::installed() {
+    for name in argentwin_shell::user_fonts::installed() {
         if !names.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
             names.push(name);
         }
@@ -1679,7 +1679,7 @@ impl<'a> Painter<'a> {
         let made = self.gpu.gel.get_or_init(|| {
             super::gel::Pipeline::new(&self.gpu.d3d)
                 .inspect_err(|error| {
-                    norbanner_shell::log::line(&format!("the liquid's shader failed: {error:#}"));
+                    argentwin_shell::log::line(&format!("the liquid's shader failed: {error:#}"));
                 })
                 .ok()
         });

@@ -8,9 +8,9 @@
 
 use std::time::Duration;
 
-use norbanner_core::geom::Rect;
-use norbanner_shell::{session::Action as SessionAction, status::Network};
-use norbanner_theme::Color;
+use argentwin_core::geom::Rect;
+use argentwin_shell::{session::Action as SessionAction, status::Network};
+use argentwin_theme::Color;
 
 use crate::{
     actions::Action,

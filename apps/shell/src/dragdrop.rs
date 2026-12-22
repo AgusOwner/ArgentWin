@@ -1,4 +1,4 @@
-//! Files dragged between Norbanner and other programs, through Windows' own
+//! Files dragged between ArgentWin and other programs, through Windows' own
 //! drag and drop: any program that takes files from File Explorer takes
 //! them from the shelf, and the other way round.
 
@@ -211,7 +211,7 @@ pub fn register(hwnd: HWND) {
     .into();
     // SAFETY: Our own window, on its thread; revoked before it goes.
     if let Err(error) = unsafe { RegisterDragDrop(hwnd, &target) } {
-        norbanner_shell::log::line(&format!("drag and drop: {error}"));
+        argentwin_shell::log::line(&format!("drag and drop: {error}"));
     }
 }
 
@@ -266,7 +266,7 @@ pub unsafe fn drag_files(paths: &[PathBuf], step: unsafe fn(*mut ()), with: *mut
     let data = match data_object(paths) {
         Ok(data) => data,
         Err(error) => {
-            norbanner_shell::log::line(&format!("drag out: {error}"));
+            argentwin_shell::log::line(&format!("drag out: {error}"));
             return;
         }
     };
@@ -281,7 +281,7 @@ pub unsafe fn drag_files(paths: &[PathBuf], step: unsafe fn(*mut ()), with: *mut
             None::<&IDropSource>,
             DROPEFFECT_COPY | DROPEFFECT_LINK,
         ) {
-            norbanner_shell::log::line(&format!("drag out: {error}"));
+            argentwin_shell::log::line(&format!("drag out: {error}"));
         }
         let _ = KillTimer(None, timer);
     }
@@ -297,7 +297,7 @@ mod tests {
     fn files_survive_the_trip_through_a_data_object() -> anyhow::Result<()> {
         // SAFETY: OLE for this test thread.
         unsafe { OleInitialize(None)? };
-        let folder = std::env::temp_dir().join(format!("norbanner-drag-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("argentwin-drag-{}", std::process::id()));
         std::fs::create_dir_all(&folder)?;
         let paths = vec![folder.join("uña ñandú.txt"), folder.join("b.txt")];
         for path in &paths {
