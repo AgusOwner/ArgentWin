@@ -237,6 +237,50 @@ impl Anim {
     }
 }
 
+/// The frame of a looping animation shown `elapsed_ms` after it started,
+/// where frame `i` shows for `delays[i]` milliseconds, and the milliseconds
+/// until the next one. With nothing to loop (no frames, or none that lasts)
+/// it is the first frame, for good.
+#[must_use]
+pub fn frame_at(delays: &[u32], elapsed_ms: u64) -> (usize, u32) {
+    let total: u64 = delays.iter().map(|&delay| u64::from(delay)).sum();
+    if total == 0 {
+        return (0, u32::MAX);
+    }
+    let mut at = elapsed_ms % total;
+    for (index, &delay) in delays.iter().enumerate() {
+        let delay = u64::from(delay);
+        if at < delay {
+            return (index, (delay - at) as u32);
+        }
+        at -= delay;
+    }
+    (0, u32::MAX)
+}
+
+/// Whether `count` frames of `frame_bytes` each stay within `max_frames`
+/// frames and `max_bytes` bytes in all.
+#[must_use]
+pub fn fits(count: usize, frame_bytes: usize, max_frames: usize, max_bytes: usize) -> bool {
+    count <= max_frames
+        && count
+            .checked_mul(frame_bytes)
+            .is_some_and(|bytes| bytes <= max_bytes)
+}
+
+/// The milliseconds to wait for the next frame, `left_ms` away, but never
+/// less than `floor_ms`.
+#[must_use]
+pub fn next_tick(left_ms: u32, floor_ms: u32) -> u32 {
+    left_ms.saturating_add(1).max(floor_ms)
+}
+
+/// The image cache key of frame `i` of the bar's logo number `n`.
+#[must_use]
+pub fn logo_key(n: u32, i: usize) -> String {
+    format!("logo:{n}:{i}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,5 +332,110 @@ mod tests {
         anim.set(5.0, Curve::Emphasized, 0.0, now);
         assert_eq!(anim.value(now), 5.0);
         assert!(!anim.animating(now));
+    }
+
+    #[test]
+    fn each_frame_shows_for_its_own_delay() {
+        let delays = [100, 50, 200];
+        assert_eq!(frame_at(&delays, 0), (0, 100));
+        assert_eq!(frame_at(&delays, 99), (0, 1));
+        assert_eq!(frame_at(&delays, 100), (1, 50));
+        assert_eq!(frame_at(&delays, 149), (1, 1));
+        assert_eq!(frame_at(&delays, 150), (2, 200));
+        assert_eq!(frame_at(&delays, 349), (2, 1));
+    }
+
+    #[test]
+    fn the_animation_starts_over_after_its_last_frame() {
+        let delays = [100, 50, 200];
+        assert_eq!(frame_at(&delays, 350), (0, 100));
+        assert_eq!(frame_at(&delays, 350 * 3 + 120), (1, 30));
+    }
+
+    #[test]
+    fn nothing_to_loop_stays_on_the_first_frame() {
+        assert_eq!(frame_at(&[], 1234), (0, u32::MAX));
+        assert_eq!(frame_at(&[0, 0], 5), (0, u32::MAX));
+        assert_eq!(frame_at(&[0, 40], 5), (1, 35));
+    }
+
+    #[test]
+    fn a_very_long_time_does_not_overflow() {
+        assert_eq!(frame_at(&[100, 50, 200], u64::MAX), (0, 85));
+        assert_eq!(frame_at(&[u32::MAX, u32::MAX], u64::MAX), (1, u32::MAX));
+    }
+
+    #[test]
+    fn a_single_frame_shows_for_good_and_counts_down_its_delay() {
+        assert_eq!(frame_at(&[100], 0), (0, 100));
+        assert_eq!(frame_at(&[100], 99), (0, 1));
+        assert_eq!(frame_at(&[100], 100), (0, 100));
+        assert_eq!(frame_at(&[100], 12_345), (0, 55));
+        assert_eq!(frame_at(&[100], u64::MAX), (0, 85));
+    }
+
+    #[test]
+    fn a_frame_without_delay_in_the_middle_is_never_shown() {
+        for elapsed in 0..60 {
+            assert_ne!(frame_at(&[10, 0, 10], elapsed).0, 1, "{elapsed}");
+        }
+    }
+
+    #[test]
+    fn one_whole_loop_later_the_same_frame_shows() {
+        for delays in [&[100, 50, 200][..], &[10, 0, 10], &[7], &[0, 40, 1]] {
+            let total: u64 = delays.iter().map(|&delay| u64::from(delay)).sum();
+            for elapsed in [0, 1, 9, 10, 49, 150, 349, 1_000_003] {
+                assert_eq!(
+                    frame_at(delays, elapsed + total),
+                    frame_at(delays, elapsed),
+                    "{delays:?} at {elapsed}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn frames_fit_up_to_both_limits_exactly() {
+        assert!(fits(4, 25, 4, 100));
+        assert!(!fits(4, 25, 4, 99));
+        assert!(!fits(5, 1, 4, 100));
+    }
+
+    #[test]
+    fn huge_frames_do_not_overflow_the_byte_count() {
+        assert!(!fits(2, usize::MAX, 256, usize::MAX));
+        assert!(fits(1, usize::MAX, 256, usize::MAX));
+    }
+
+    #[test]
+    fn no_frames_always_fit() {
+        assert!(fits(0, usize::MAX, 0, 0));
+    }
+
+    #[test]
+    fn a_short_frame_waits_for_the_floor() {
+        assert_eq!(next_tick(10, 40), 40);
+    }
+
+    #[test]
+    fn a_long_frame_waits_until_just_after_it_ends() {
+        assert_eq!(next_tick(500, 40), 501);
+    }
+
+    #[test]
+    fn a_frame_that_never_ends_does_not_overflow_the_wait() {
+        assert_eq!(next_tick(u32::MAX, 40), u32::MAX);
+    }
+
+    #[test]
+    fn every_logo_and_frame_has_its_own_key() {
+        let mut keys = std::collections::HashSet::new();
+        for n in 0..40 {
+            for i in 0..40 {
+                assert!(keys.insert(logo_key(n, i)), "{n}:{i}");
+            }
+        }
+        assert_ne!(logo_key(1, 23), logo_key(12, 3));
     }
 }

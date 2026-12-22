@@ -11,10 +11,12 @@ copia la sección de la versión que se publica a la release de GitHub.
 ### English
 
 - **Widgets placed freely**: turn on *Let widgets overlap* in the desktop's right-click menu and widgets stay where you drop them, touching or on top of each other, instead of moving to the nearest free place. Right-click a widget that overlaps another for *Bring to front* or *Send to back*. A tilted widget keeps its tilt when you move it. Off by default, so nothing changes until you turn it on.
+- **Animated GIF logo in the bar**: an animated GIF logo now moves in the bar too, not only in the Settings preview. It pauses when the bar is hidden or an app is full screen, and a GIF that is too big or too long stays still as before.
 
 ### Español
 
 - **Widgets donde quieras**: activa *Permitir superponer widgets* en el menú del clic derecho del escritorio y los widgets se quedan donde los sueltas, juntos o uno encima de otro, en vez de irse al hueco libre más cercano. Con clic derecho en un widget que se monta sobre otro tienes *Traer al frente* y *Enviar atrás*. Un widget inclinado conserva su inclinación al moverlo. Viene apagado, así que nada cambia hasta que lo actives.
+- **Logo en GIF animado en la barra**: un logo en GIF animado ahora se mueve también en la barra, no solo en la vista previa de Ajustes. Se pausa cuando la barra está oculta o hay una app a pantalla completa, y un GIF demasiado grande o demasiado largo sigue quieto, como antes.
 
 ## [0.2.21]
 
