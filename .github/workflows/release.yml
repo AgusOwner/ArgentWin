@@ -326,19 +326,3 @@ jobs:
         run: |
           gh release create $env:GITHUB_REF_NAME (Get-ChildItem upload).FullName `
             --latest --notes-file notes.md --title "ArgentWin $env:GITHUB_REF_NAME"
-
-      # Announces the new version on Discord, each language in its own channel:
-      # English to the changelog channel, Spanish to the news channel, one line
-      # per change with its emoji (scripts/Send-DiscordRelease.ps1). A channel
-      # whose secret is not set is skipped; a Discord failure does not fail the
-      # release, which is already published at this point.
-      - name: Announce the release on Discord
-        if: env.SIGNING_MODE == 'Production' || env.SIGNING_MODE == 'Unsigned'
-        continue-on-error: true
-        shell: pwsh
-        env:
-          DISCORD_WEBHOOK_EN: ${{ secrets.DISCORD_WEBHOOK_CHANGELOG_EN }}
-          DISCORD_WEBHOOK_ES: ${{ secrets.DISCORD_WEBHOOK_NOVEDADES }}
-        run: |
-          ./scripts/Send-DiscordRelease.ps1 -NotesPath notes.md -Tag $env:GITHUB_REF_NAME `
-            -Repository $env:GITHUB_REPOSITORY -WebhookEn $env:DISCORD_WEBHOOK_EN -WebhookEs $env:DISCORD_WEBHOOK_ES

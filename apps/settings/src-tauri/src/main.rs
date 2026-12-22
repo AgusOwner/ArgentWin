@@ -270,16 +270,6 @@ fn claude_status_command() -> Result<String, String> {
 
 /// A fixed destination: this command cannot launch arbitrary frontend input.
 #[tauri::command]
-async fn open_repository() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        launcher::open("https://github.com/AgusOwner/ArgentWin").map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-/// A fixed destination, like `open_repository`.
-#[tauri::command]
 async fn open_discord() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| {
         launcher::open("https://discord.gg/gsMxTZYufp").map_err(|error| error.to_string())
@@ -742,7 +732,6 @@ fn main() {
             check_update,
             install_update,
             open_release_notes,
-            open_repository,
             open_discord,
             edit_desktop,
             claude_status_command,

@@ -12,7 +12,6 @@ interface UpdateBannerProps {
   failed: boolean;
   onInstall: () => void;
   onLater: () => void;
-  onNotes: () => void;
 }
 
 /**
@@ -28,7 +27,6 @@ export function UpdateBanner({
   failed,
   onInstall,
   onLater,
-  onNotes,
 }: UpdateBannerProps) {
   const percent = progress === null ? null : Math.round(progress * 100);
   const detail = installing
@@ -62,11 +60,6 @@ export function UpdateBanner({
       </div>
       {installing ? null : (
         <div className="update-actions">
-          {info.notes ? (
-            <button type="button" className="update-link" onClick={onNotes}>
-              {t.updateWhatsNew}
-            </button>
-          ) : null}
           {failed ? null : (
             <button type="button" className="push" onClick={onLater}>
               {t.updateLater}

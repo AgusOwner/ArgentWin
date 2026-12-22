@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   checkUpdate, claudeStatusCommand, defaultConfig, forgetWallpaperPreview, getAutostart, installUpdate, loadConfig, loadWallpaperPreview, listFonts, logoPreview, merge,
-  editDesktop, openReleaseNotes, openDiscord, openRepository, pickLogo, saveConfig, schemePreview, setAutostart,
+  editDesktop, openDiscord, pickLogo, saveConfig, schemePreview, setAutostart,
   BAR_ICON_STEPS, DESKTOP_ICON_SIZES, HOVER_EFFECTS, LYRICS_ANIMATIONS, VARIANTS, type Config, type DesktopIconSize, type HoverEffect, type LyricsAnimation, type Palette, type Patch, type UpdateInfo,
 } from "./config";
 import { Card, ListEditor, Row, Segmented, Select, Slider, Stepper, SubRow, Toggle, VisualChoices } from "./controls";
@@ -462,7 +462,7 @@ export function App() {
     { section: "look", label: t.startupAnimation, target: "animations", keywords: "startup inicio animacion" },
     { section: "look", label: t.shutdownAnimation, target: "animations", keywords: "shutdown apagado animacion" },
     { section: "performance", label: t.performanceDisableEffects, target: "performance-quick", keywords: "heavy effects pesados desactivar" },
-    { section: "plugins", label: t.pluginsAdd, hint: t.pluginsHint, target: "plugins-add", keywords: "plugins github repository repositorio aplicacion extension" },
+    { section: "plugins", label: t.pluginsAdd, hint: t.pluginsHint, target: "plugins-add", keywords: "plugins repository repositorio aplicacion extension" },
     { section: "plugins", label: t.pluginsMine, target: "plugins-list", keywords: "plugins installed instalados" },
     { section: "general", label: t.language, target: "general", keywords: "language idioma idiomas" },
     { section: "general", label: t.autostart, target: "general", keywords: "autostart inicio windows" },
@@ -483,9 +483,8 @@ export function App() {
     { section: "general", label: t.checkUpdates, target: "updates", keywords: "check updates buscar actualizaciones" },
     { section: "general", label: t.autoUpdate, target: "updates", keywords: "auto update actualizar automatico" },
     { section: "general", label: t.reset, target: "reset", keywords: "reset restore restablecer restaurar" },
-    { section: "about", label: t.navAbout, target: "about", keywords: "about version github repository" },
+    { section: "about", label: t.navAbout, target: "about", keywords: "about version" },
     { section: "general", label: t.checkNow, target: "updates", keywords: "check now buscar actualizacion" },
-    { section: "about", label: t.repository, target: "about", keywords: "github repository repositorio" },
     ...Object.entries(t.entryNames as Record<string, string>).map(([id, label]) => ({
       section: "bar" as Section, label, target: "bar-elements", keywords: `bar item ${id}`,
     })),
@@ -1157,9 +1156,6 @@ export function App() {
             <p className="about-version">{t.version} {version}</p>
           </div>
         </div>
-        <Row label={t.repository}>
-          <button type="button" className="tonal-button" onClick={() => void openRepository()}>GitHub</button>
-        </Row>
         <Row label="Discord">
           <button type="button" className="tonal-button" onClick={() => void openDiscord()}>Discord</button>
         </Row>
@@ -1277,8 +1273,7 @@ export function App() {
               setInstallFailed(false);
               installUpdate().catch(() => { setInstalling(false); setInstallFailed(true); });
             }}
-            onLater={() => setUpdateHidden(true)}
-            onNotes={() => { if (update.notes) void openReleaseNotes(update.notes); }} />
+            onLater={() => setUpdateHidden(true)} />
         ) : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
         <div className="page" key={section}>{pages[section]}</div>
