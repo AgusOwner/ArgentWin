@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- **Widgets placed freely**: turn on *Let widgets overlap* in the desktop's right-click menu and widgets stay where you drop them, touching or on top of each other, instead of moving to the nearest free place. Right-click a widget that overlaps another for *Bring to front* or *Send to back*. A tilted widget keeps its tilt when you move it. Off by default, so nothing changes until you turn it on.
+
+### Español
+
+- **Widgets donde quieras**: activa *Permitir superponer widgets* en el menú del clic derecho del escritorio y los widgets se quedan donde los sueltas, juntos o uno encima de otro, en vez de irse al hueco libre más cercano. Con clic derecho en un widget que se monta sobre otro tienes *Traer al frente* y *Enviar atrás*. Un widget inclinado conserva su inclinación al moverlo. Viene apagado, así que nada cambia hasta que lo actives.
+
 ## [0.2.21]
 
 ### English

@@ -2574,6 +2574,7 @@ impl App {
             // The desktop is the shell's to keep (widgets, icon places).
             saved.desktop.widgets.clone_from(&config.desktop.widgets);
             saved.desktop.icons = config.desktop.icons;
+            saved.desktop.overlap = config.desktop.overlap;
             saved.desktop.arrange.clone_from(&config.desktop.arrange);
             saved.desktop.fences.clone_from(&config.desktop.fences);
             saved

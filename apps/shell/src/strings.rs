@@ -2300,6 +2300,33 @@ const WORDS: &[(&str, [&str; 4])] = &[
         ],
     ),
     (
+        "widgets_overlap",
+        [
+            "Let widgets overlap",
+            "Permitir superponer widgets",
+            "Superposer les widgets",
+            "Permitir sobrepor widgets",
+        ],
+    ),
+    (
+        "widget_front",
+        [
+            "Bring to front",
+            "Traer al frente",
+            "Mettre au premier plan",
+            "Trazer para a frente",
+        ],
+    ),
+    (
+        "widget_back",
+        [
+            "Send to back",
+            "Enviar atrás",
+            "Mettre en arrière-plan",
+            "Enviar para trás",
+        ],
+    ),
+    (
         "show_icons",
         [
             "Show desktop icons",

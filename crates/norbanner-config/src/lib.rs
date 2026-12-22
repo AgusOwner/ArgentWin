@@ -511,6 +511,9 @@ section!(
         /// brings its top closer and sends the bottom back. Combines with
         /// `tilt`.
         tilt_y: f32 = 0.0,
+        /// Which widgets are drawn over which where they overlap: a higher
+        /// layer is in front; equal layers keep the list's order.
+        layer: i32 = 0,
         /// How fast a `drip` music widget drips:
         /// `slow`, `normal` or `fast`.
         drip: String = "normal".into(),
@@ -886,6 +889,9 @@ section!(
         /// main screen first: `1536x864+1920x1080`), so the laptop alone
         /// and the laptop with a monitor each keep their own desk.
         layouts: std::collections::BTreeMap<String, Vec<Widget>> = std::collections::BTreeMap::new(),
+        /// Widgets may be dropped on or against each other; off, one let go
+        /// on another moves to the nearest free place.
+        overlap: bool = false,
         /// The arrangement `widgets` belongs to.
         layout_key: String = String::new(),
         widgets: Vec<Widget> = vec![
@@ -1337,6 +1343,19 @@ mod tests {
         assert_eq!(config.desktop.icon_size, "medium");
         assert_eq!(config.desktop.icon_size_px(), 46);
         assert_eq!(config.bar.entries.len(), 11);
+        Ok(())
+    }
+
+    #[test]
+    fn widgets_keep_apart_and_share_one_layer_unless_told() -> Result<(), serde_json::Error> {
+        let config: Config = serde_json::from_str(r#"{"desktop":{"widgets":[{"kind":"clock"}]}}"#)?;
+        assert!(!config.desktop.overlap);
+        assert_eq!(config.desktop.widgets[0].layer, 0);
+        let config: Config = serde_json::from_str(
+            r#"{"desktop":{"overlap":true,"widgets":[{"kind":"clock","layer":-2}]}}"#,
+        )?;
+        assert!(config.desktop.overlap);
+        assert_eq!(config.desktop.widgets[0].layer, -2);
         Ok(())
     }
 

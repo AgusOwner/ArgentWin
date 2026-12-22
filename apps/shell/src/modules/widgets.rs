@@ -379,7 +379,8 @@ pub fn draw(
         ui.p.rect(bounds, 0.0, Color::rgba(0.0, 0.0, 0.0, 0.3));
         grid(ui, bounds);
     }
-    for (i, widget) in widgets.iter().enumerate() {
+    for i in drawing_order(widgets) {
+        let widget = &widgets[i];
         if widget.screen != view.screen {
             continue;
         }
@@ -547,6 +548,15 @@ pub fn moving(
         out.push((i, r, reach));
     }
     out
+}
+
+/// The widgets' indices from the one drawn first (at the back) to the one
+/// drawn last (in front): by layer, then in the list's order.
+#[must_use]
+pub fn drawing_order(widgets: &[Widget]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..widgets.len()).collect();
+    order.sort_by_key(|&i| widgets[i].layer);
+    order
 }
 
 /// `r` in physical pixels.
@@ -4510,6 +4520,16 @@ pub fn place_icons(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn widgets_in_front_are_drawn_last() {
+        let at = |layer: i32| Widget {
+            layer,
+            ..Widget::default()
+        };
+        assert_eq!(drawing_order(&[at(0), at(0), at(0)]), [0, 1, 2]);
+        assert_eq!(drawing_order(&[at(2), at(0), at(-1), at(0)]), [2, 1, 3, 0]);
+    }
 
     #[test]
     fn icons_keep_out_of_widgets() {
