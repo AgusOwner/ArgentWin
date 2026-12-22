@@ -1,0 +1,39 @@
+name: Discord (admin reactions)
+
+# Every 5 minutes, acts on the reactions the Discord admins add (✅ 👀 ❌ 🌐)
+# to report posts and to the issue and pull request cards: see
+# scripts/discord_reactions.py. GitHub may start scheduled runs a few minutes
+# late.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write       # merge a pull request approved with ✅
+  issues: write         # open, label, comment and close issues
+  pull-requests: write  # label, comment and close pull requests
+  actions: write        # start claude-fix.yml
+
+concurrency:
+  group: discord-reactions
+  cancel-in-progress: false
+
+jobs:
+  react:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/discord_reactions.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Act on the admins' reactions
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$DISCORD_BOT_TOKEN" ]; then echo 'DISCORD_BOT_TOKEN is not set; skipping.'; exit 0; fi
+          python3 scripts/discord_reactions.py
