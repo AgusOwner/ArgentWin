@@ -8,6 +8,7 @@ pub mod calendar;
 pub mod crop;
 pub mod fuzzy;
 pub mod geom;
+pub mod license;
 pub mod lyrics;
 pub mod sdf;
 pub mod spring;

@@ -272,8 +272,7 @@ fn claude_status_command() -> Result<String, String> {
 #[tauri::command]
 async fn open_repository() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| {
-        launcher::open("https://github.com/AgusOwner/ArgentWin")
-            .map_err(|error| error.to_string())
+        launcher::open("https://github.com/AgusOwner/ArgentWin").map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| error.to_string())?
