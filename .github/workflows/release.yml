@@ -328,10 +328,10 @@ jobs:
             --latest --notes-file notes.md --title "Norbanner $env:GITHUB_REF_NAME"
 
       # Announces the new version on Discord, each language in its own channel:
-      # the English part of the notes goes to the English changelog channel and
-      # the Spanish part to the Spanish news channel. A channel whose secret is
-      # not set is skipped; a Discord failure does not fail the release, which
-      # is already published at this point.
+      # English to the changelog channel, Spanish to the news channel, one line
+      # per change with its emoji (scripts/Send-DiscordRelease.ps1). A channel
+      # whose secret is not set is skipped; a Discord failure does not fail the
+      # release, which is already published at this point.
       - name: Announce the release on Discord
         if: env.SIGNING_MODE == 'Production' || env.SIGNING_MODE == 'Unsigned'
         continue-on-error: true
@@ -340,40 +340,5 @@ jobs:
           DISCORD_WEBHOOK_EN: ${{ secrets.DISCORD_WEBHOOK_CHANGELOG_EN }}
           DISCORD_WEBHOOK_ES: ${{ secrets.DISCORD_WEBHOOK_NOVEDADES }}
         run: |
-          $notes = (Get-Content notes.md -Raw).Trim()
-          # notes.md has a "### English" and a "### Español" part; without
-          # them, both channels get the whole text.
-          function Get-Part($heading) {
-            $m = [regex]::Match($notes, '(?ms)^###\s+' + $heading + '[ \t]*\r?$(.*?)(?=^###\s|\z)')
-            if ($m.Success) { $m.Groups[1].Value.Trim() } else { $notes }
-          }
-          $release = "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$env:GITHUB_REF_NAME"
-          $download = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/Norbanner-Setup.exe"
-          $targets = @(
-            @{ Hook = $env:DISCORD_WEBHOOK_EN; Name = 'DISCORD_WEBHOOK_CHANGELOG_EN'; Text = (Get-Part 'English')
-               Content = 'A new version of Norbanner is out!'; Link = 'Download' },
-            @{ Hook = $env:DISCORD_WEBHOOK_ES; Name = 'DISCORD_WEBHOOK_NOVEDADES'; Text = (Get-Part 'Español')
-               Content = '¡Nueva versión de Norbanner disponible!'; Link = 'Descargar' }
-          )
-          foreach ($t in $targets) {
-            if (-not $t.Hook) { Write-Host "$($t.Name) is not set; skipping."; continue }
-            $text = $t.Text
-            if ($text.Length -gt 3800) { $text = $text.Substring(0, 3800) + "`n…" }
-            $body = @{
-              username = 'Norbanner'
-              content  = $t.Content
-              embeds   = @(@{
-                title       = "Norbanner $env:GITHUB_REF_NAME"
-                url         = $release
-                description = "$text`n`n[$($t.Link)]($download)"
-                color       = 5793266
-                timestamp   = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-              })
-            } | ConvertTo-Json -Depth 5
-            try {
-              Invoke-RestMethod -Method Post -Uri $t.Hook -ContentType 'application/json; charset=utf-8' `
-                -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
-            } catch {
-              Write-Warning "$($t.Name): $($_.Exception.Message)"
-            }
-          }
+          ./scripts/Send-DiscordRelease.ps1 -NotesPath notes.md -Tag $env:GITHUB_REF_NAME `
+            -Repository $env:GITHUB_REPOSITORY -WebhookEn $env:DISCORD_WEBHOOK_EN -WebhookEs $env:DISCORD_WEBHOOK_ES
